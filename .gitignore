@@ -1,0 +1,3 @@
+# WaterX — artefactos de build (tools/pack.js), no se versionan
+dist/
+node_modules/

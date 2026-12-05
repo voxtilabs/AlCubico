@@ -1,0 +1,189 @@
+{
+  "comment": "Fixtures sintéticos de WaterX. Ningún dato real. Declara entidades y casos esperados de validación (V1-V5).",
+  "version": 1,
+  "accounts": [
+    {
+      "accountId": "WX-000001",
+      "name": "Nombre Sintético Uno",
+      "serviceAddress": "Calle Falsa 123",
+      "whatsapp": "+580000000001",
+      "sip": "1001",
+      "tariff": "residencial"
+    },
+    {
+      "accountId": "WX-000002",
+      "name": "Nombre Sintético Dos",
+      "serviceAddress": "Calle Falsa 456",
+      "whatsapp": "+580000000002",
+      "sip": "1002",
+      "tariff": "residencial"
+    },
+    {
+      "accountId": "WX-000003",
+      "name": "Nombre Sintético Tres",
+      "serviceAddress": "Calle Falsa 789",
+      "whatsapp": "+580000000003",
+      "sip": "1003",
+      "tariff": "comercial"
+    }
+  ],
+  "readings": [
+    {
+      "readingId": "R-202612-000001",
+      "accountId": "WX-000001",
+      "takenAt": "2026-11-01T10:00:00.000Z",
+      "value": 1200,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": true, "hash": "aa00000000000000000000000000000000000000000000000000000000000001" },
+      "source": "meter_reader"
+    },
+    {
+      "readingId": "R-202612-000002",
+      "accountId": "WX-000001",
+      "takenAt": "2026-12-01T10:00:00.000Z",
+      "value": 1250,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": true, "hash": "aa00000000000000000000000000000000000000000000000000000000000002" },
+      "source": "meter_reader"
+    },
+    {
+      "readingId": "R-202612-000003",
+      "accountId": "WX-000001",
+      "takenAt": "2026-12-15T10:00:00.000Z",
+      "value": 1240,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": true, "hash": "aa00000000000000000000000000000000000000000000000000000000000003" },
+      "source": "meter_reader"
+    },
+    {
+      "readingId": "R-202612-000004",
+      "accountId": "WX-000002",
+      "takenAt": "2026-11-01T10:00:00.000Z",
+      "value": 0,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": true, "hash": "aa00000000000000000000000000000000000000000000000000000000000004" },
+      "source": "meter_reader"
+    },
+    {
+      "readingId": "R-202612-000005",
+      "accountId": "WX-000002",
+      "takenAt": "2026-12-01T10:00:00.000Z",
+      "value": 0,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": false, "hash": "aa00000000000000000000000000000000000000000000000000000000000005" },
+      "source": "meter_reader"
+    },
+    {
+      "readingId": "R-202612-000006",
+      "accountId": "WX-000003",
+      "takenAt": "2026-11-01T10:00:00.000Z",
+      "value": 5000,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": true, "hash": "aa00000000000000000000000000000000000000000000000000000000000006" },
+      "source": "meter_reader"
+    },
+    {
+      "readingId": "R-202612-000007",
+      "accountId": "WX-000003",
+      "takenAt": "2026-12-01T10:00:00.000Z",
+      "value": 9000,
+      "unit": "m3",
+      "evidence": { "type": "photo", "legible": true, "hash": "aa00000000000000000000000000000000000000000000000000000000000007" },
+      "source": "meter_reader"
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "C-202612-000001",
+      "accountId": "WX-000002",
+      "subject": "Lectura ilegible",
+      "status": "open",
+      "billingBlocked": true,
+      "events": [
+        {
+          "at": "2026-12-02T11:00:00.000Z",
+          "channel": "whatsapp",
+          "actor": "customer",
+          "kind": "case_opened",
+          "note": "La foto del medidor no se ve"
+        },
+        {
+          "at": "2026-12-02T11:05:00.000Z",
+          "channel": "sip",
+          "actor": "agent",
+          "kind": "note_added",
+          "note": "Se confirma ilegible, se bloquea el cargo y se agenda relecctura"
+        }
+      ]
+    },
+    {
+      "caseId": "C-202612-000002",
+      "accountId": "WX-000003",
+      "subject": "Consumo sospechoso",
+      "status": "in_progress",
+      "billingBlocked": false,
+      "events": [
+        {
+          "at": "2026-12-03T09:00:00.000Z",
+          "channel": "sip",
+          "actor": "agent",
+          "kind": "case_opened",
+          "note": "Salto de consumo alto, se solicita verificacion"
+        }
+      ]
+    },
+    {
+      "caseId": "C-202612-000003",
+      "accountId": "WX-000001",
+      "subject": "Retroceso de lectura",
+      "status": "open",
+      "billingBlocked": false,
+      "events": [
+        {
+          "at": "2026-12-16T09:00:00.000Z",
+          "channel": "whatsapp",
+          "actor": "customer",
+          "kind": "case_opened",
+          "note": "Mi lectura anterior era mayor"
+        }
+      ]
+    }
+  ],
+  "validationTests": [
+    {
+      "id": "V2-retroceso",
+      "description": "R-000003 (1240) posterior a R-000002 (1250): retroceso invalido",
+      "readingId": "R-202612-000003",
+      "previous": "R-202612-000002",
+      "expect": { "valid": false, "reason": "retroceso", "billingBlocked": false, "suspicious": false }
+    },
+    {
+      "id": "V3-cero-inicial",
+      "description": "R-000004 (0) primera lectura de WX-000002: cero valido (medidor nuevo)",
+      "readingId": "R-202612-000004",
+      "previous": null,
+      "expect": { "valid": true, "reason": null, "billingBlocked": false, "suspicious": false }
+    },
+    {
+      "id": "V3-cero-posterior",
+      "description": "R-000005 (0) posterior a R-000004 (0): cero posterior a cero es valido (sin consumo) pero ilegible bloquea cargo",
+      "readingId": "R-202612-000005",
+      "previous": "R-202612-000004",
+      "expect": { "valid": true, "reason": null, "billingBlocked": true, "suspicious": false }
+    },
+    {
+      "id": "V5-sospechosa",
+      "description": "R-000007 (9000) posterior a R-000006 (5000): salto 4000 > 1000, sospechosa pero valida",
+      "readingId": "R-202612-000007",
+      "previous": "R-202612-000006",
+      "expect": { "valid": true, "reason": null, "billingBlocked": false, "suspicious": true }
+    },
+    {
+      "id": "V4-ilegible-no-invalida",
+      "description": "R-000005 es ilegible: valida como lectura pero bloquea el cargo",
+      "readingId": "R-202612-000005",
+      "previous": "R-202612-000004",
+      "expect": { "valid": true, "reason": null, "billingBlocked": true, "suspicious": false }
+    }
+  ]
+}

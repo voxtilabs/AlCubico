@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaterX — Cuenta y reclamo (demo)</title>
+<meta name="description" content="Mockup demo de cuenta y reclamo de agua con WhatsApp y SIP sobre el mismo caso. Datos sintéticos.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Saltar al contenido principal</a>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 2.5 5 12a7 7 0 0 0 14 0L12 2.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M9 13a3 3 0 0 0 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <span class="brand-name">WaterX <small>demo · datos sintéticos</small></span>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <h1>Cuenta y reclamo</h1>
+  <p class="lead">La lectura de tu medidor, la evidencia y tu reclamo comparten
+    <strong>un mismo caso</strong>, venga por WhatsApp o por llamada.</p>
+
+  <!-- ===== CUENTA ===== -->
+  <section aria-labelledby="h-cuenta" class="card" data-account="WX-000002">
+    <h2 id="h-cuenta">Cuenta <output id="account-id">WX-000002</output></h2>
+    <dl class="kv">
+      <div><dt>Titular</dt><dd>Nombre Sintético Dos</dd></div>
+      <div><dt>Dirección</dt><dd>Calle Falsa 456</dd></div>
+      <div><dt>Tarifa</dt><dd>Residencial</dd></div>
+    </dl>
+
+    <h3>Última lectura</h3>
+    <div class="reading" data-reading="R-202612-000005">
+      <p class="reading-value"><output>0 m³</output></p>
+      <p class="reading-date">Tomada el <time datetime="2026-12-01T10:00:00.000Z">1 dic 2026, 10:00</time></p>
+      <p class="badge badge-warn">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
+        Evidencia ilegible
+      </p>
+      <p class="badge badge-block">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 5.5l13 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Cargo bloqueado
+      </p>
+    </div>
+    <p class="hint" id="blocked-hint">La foto del medidor no se pudo leer, así que <strong>no se genera cargo</strong>
+      hasta que haya una lectura legible. Tu reclamo ya está abierto en el caso C-202612-000001.</p>
+
+    <h3>Historial</h3>
+    <ol class="timeline" reversed>
+      <li data-reading="R-202612-000005">
+        <span class="t-dot t-warn" aria-hidden="true"></span>
+        <span>1 dic · <strong>0 m³</strong> · ilegible → cargo bloqueado</span>
+      </li>
+      <li data-reading="R-202612-000004">
+        <span class="t-dot" aria-hidden="true"></span>
+        <span>1 nov · <strong>0 m³</strong> · primera lectura (medidor nuevo)</span>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ===== DEMO DE REGLAS (interactiva) ===== -->
+  <section aria-labelledby="h-demo" class="card">
+    <h2 id="h-demo">Probar reglas de lectura</h2>
+    <p class="muted">Validación local (V1-V5): retroceso, cero y ilegible. Con datos sintéticos.</p>
+
+    <form id="demo-form" novalidate>
+      <div class="field">
+        <label for="demo-prev">Lectura anterior (m³)</label>
+        <input id="demo-prev" name="prev" type="number" inputmode="numeric" min="0" step="1" value="1250" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="demo-value">Lectura actual (m³)</label>
+        <input id="demo-value" name="value" type="number" inputmode="numeric" min="0" step="1" value="1240" autocomplete="off">
+      </div>
+      <fieldset class="field">
+        <legend>Evidencia</legend>
+        <label class="choice"><input type="radio" name="legible" value="legible"> Legible</label>
+        <label class="choice"><input type="radio" name="legible" value="ilegible" checked> Ilegible</label>
+      </fieldset>
+      <button type="submit" id="demo-run">Validar lectura</button>
+    </form>
+
+    <div id="demo-result" role="status" aria-live="polite" class="demo-result"></div>
+  </section>
+
+  <!-- ===== CASO / RECLAMO ===== -->
+  <section aria-labelledby="h-caso" class="card" data-case="C-202612-000001">
+    <h2 id="h-caso">Reclamo <output id="case-id">C-202612-000001</output></h2>
+    <dl class="kv">
+      <div><dt>Asunto</dt><dd>Lectura ilegible</dd></div>
+      <div><dt>Estado</dt><dd><span class="badge badge-open">Abierto</span></dd></div>
+      <div><dt>Cargo</dt><dd><span class="badge badge-block">Bloqueado</span></dd></div>
+    </dl>
+
+    <h3>Historial del caso</h3>
+    <ol class="timeline">
+      <li>
+        <span class="t-dot t-wa" aria-hidden="true"></span>
+        <span><time datetime="2026-12-02T11:00:00.000Z">2 dic 11:00</time> · WhatsApp · cliente:<br>
+        “La foto del medidor no se ve”</span>
+      </li>
+      <li>
+        <span class="t-dot t-sip" aria-hidden="true"></span>
+        <span><time datetime="2026-12-02T11:05:00.000Z">2 dic 11:05</time> · Llamada SIP · agente:<br>
+        “Se confirma ilegible, se bloquea el cargo y se agenda relectura”</span>
+      </li>
+    </ol>
+
+    <h3>Atender por</h3>
+    <div class="channels">
+      <button type="button" id="wa-btn" class="btn btn-wa" data-channel="whatsapp">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9.5c.5 2.5 3 5 5.5 5.5l1-1.5-2-1-1 .5c-.8-.5-1.5-1.2-2-2l.5-1-1-2L9 9.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        WhatsApp
+      </button>
+      <button type="button" id="sip-btn" class="btn btn-sip" data-channel="sip">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h4l2 5-2.5 1.5a12 12 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2C10 20 4 14 4 5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        Llamada SIP
+      </button>
+    </div>
+    <p class="hint">
+      <strong>Demo:</strong> estos botones no envían mensajes ni hacen llamadas.
+      Solo dejan registro como evento del caso.
+    </p>
+
+    <h3>Nuevo evento (demo)</h3>
+    <ol id="case-events" class="timeline" aria-label="Eventos nuevos del caso"></ol>
+    <template id="event-tpl">
+      <li>
+        <span class="t-dot t-wa" data-dot-channel></span>
+        <span><time></time> · <strong data-channel-name></strong> · <span data-actor></span>:<br>
+        <span data-note></span></span>
+      </li>
+    </template>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>WaterX · demo con datos sintéticos · sin llamadas ni mensajes reales ·
+    código original del proyecto.</p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
