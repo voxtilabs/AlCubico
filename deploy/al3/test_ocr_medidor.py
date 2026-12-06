@@ -1,6 +1,10 @@
 import unittest
+from pathlib import Path
 
-from ocr_medidor import lectura_coincidente
+from PIL import Image
+
+from ocr_medidor import lectura_coincidente, lectura_segmentada
+from ocr_segmentado import ANCLAS, alinear_ruedas
 
 
 def word(text, top, score, angle=0):
@@ -30,6 +34,40 @@ class LecturaMedidorTest(unittest.TestCase):
         for second in (word('00008', .52, 99), word('800000', .52, 89),
                        word('000008', .52, 24), word('000008', .30, 93)):
             self.assertIsNone(lectura_coincidente([first, second], self.bands))
+
+
+class LecturaSegmentadaTest(unittest.TestCase):
+    bands = [(index / 6, (index + 1) / 6) for index in range(6)]
+
+    def test_acepta_todos_los_digitos_si_dos_metodos_coinciden(self):
+        values = [word('000019', .19, 82), word('910000', .36, 61, 180)]
+        self.assertEqual(lectura_segmentada(values, self.bands), ('000019', (82, 61)))
+
+    def test_rechaza_las_dos_variantes_del_mismo_metodo(self):
+        values = [word('000008', .19, 96), word('000008', .69, 93)]
+        self.assertIsNone(lectura_segmentada(values, self.bands))
+
+    def test_rechaza_una_lectura_fuerte_en_conflicto(self):
+        values = [word('000008', .19, 96), word('000008', .36, 73), word('000018', .53, 84)]
+        self.assertIsNone(lectura_segmentada(values, self.bands))
+
+    def test_rechaza_coincidencia_de_baja_confianza_y_digitos_incompletos(self):
+        for second in (word('00008', .36, 92), word('000008', .36, 44)):
+            self.assertIsNone(lectura_segmentada([word('000008', .19, 69), second], self.bands))
+        self.assertIsNone(lectura_segmentada([word('000008', .19, 69), word('000008', .36, 67)], self.bands))
+
+    def test_recorte_responde_al_desplazamiento_de_la_ventana(self):
+        with Image.open(Path(__file__).with_name('anclas_al3.png')) as anchors:
+            for movement, crop in ((0, 5), (7, 22), (22, None)):
+                photo = Image.new('RGB', (1600, 1200), (70, 70, 70))
+                row = 0
+                for x, y, width, height in ANCLAS:
+                    photo.paste(anchors.crop((0, row, width, row + height)), (x + movement, y))
+                    row += height
+                self.assertEqual(alinear_ruedas(photo), crop)
+
+    def test_rechaza_si_no_se_ve_el_marco(self):
+        self.assertIsNone(alinear_ruedas(Image.new('RGB', (1600, 1200), 'black')))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,105 @@
+"""Flatten illumination and isolate the ink of the six AL3 meter wheels."""
+
+from io import BytesIO
+from pathlib import Path
+from statistics import median
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+from ocr_medidor import GLYPHS, WIDE, documento_medidor, rectificar
+
+
+ALTO_PANEL = 190
+ANCLAS = ((390, 452, 136, 100), (1080, 477, 180, 135), (1260, 427, 170, 108))
+RADIO_BUSQUEDA = 30
+
+
+def alinear_ruedas(image):
+    """Use three fixed marks on the window surround to select its calibrated crop."""
+    gray = np.asarray(image.convert('L'))
+    with Image.open(Path(__file__).with_name('anclas_al3.png')) as reference:
+        atlas = np.asarray(reference)
+    matches = []
+    row = 0
+    margin = RADIO_BUSQUEDA
+    for x, y, width, height in ANCLAS:
+        tile = atlas[row:row + height, :width]
+        row += height
+        search = gray[y - margin:y + height + margin, x - margin:x + width + margin]
+        template = cv2.GaussianBlur(tile, (7, 7), 1.5)
+        search = cv2.GaussianBlur(search, (7, 7), 1.5)
+        _, score, _, (left, top) = cv2.minMaxLoc(cv2.matchTemplate(search, template, cv2.TM_CCOEFF_NORMED))
+        if score >= .95:
+            matches.append((left - margin, top - margin))
+    if len(matches) < 2:
+        return None
+    horizontal = median(x for x, _ in matches)
+    vertical = median(y for _, y in matches)
+    agreeing = [(x, y) for x, y in matches if abs(x - horizontal) <= 5 and abs(y - vertical) <= 5]
+    if len(agreeing) < 2 or not -6 <= horizontal <= 13 or not -10 <= vertical <= 8:
+        return None
+    return 5 if horizontal < 4 else 22
+
+
+def aislar_tinta(wide, index, mode, offset):
+    top_x, bottom_x, width, top, bottom = GLYPHS[index]
+    top_x += offset
+    bottom_x += offset
+    top -= 3
+    bottom += 2
+    quad = (top_x, top, bottom_x, bottom, bottom_x + width, bottom, top_x + width, top)
+    tile = wide.transform((104, 126), Image.Transform.QUAD, quad, Image.Resampling.BICUBIC)
+    red, green, blue = cv2.split(np.asarray(tile))
+    family = mode % 3
+    if index >= 4:
+        signal = cv2.subtract(red, np.maximum(green, blue))
+    elif family == 1:
+        signal = cv2.subtract(cv2.GaussianBlur(green, (0, 0), 10), green)
+    elif family == 2:
+        background = cv2.morphologyEx(green, cv2.MORPH_CLOSE, np.ones((33, 28), dtype=np.uint8))
+        signal = cv2.subtract(background, green)
+    else:
+        signal = 255 - green
+
+    # Exclude reflections from the rim and fragments of adjacent wheels.
+    signal = cv2.GaussianBlur(signal, (5, 5), 1.)[5:121, 9:95]
+    cutoff, mask = cv2.threshold(signal, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if mode >= 3:
+        _, mask = cv2.threshold(signal, cutoff + 2, 255, cv2.THRESH_BINARY)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((4, 3), dtype=np.uint8))
+    count, labels, stats, centers = cv2.connectedComponentsWithStats(mask)
+    ink = np.zeros(labels.shape, dtype=np.uint8)
+    for label in range(1, count):
+        _, _, _, height, area = stats[label]
+        if area > 25 and height >= 9 and 5 < centers[label][0] < signal.shape[1] - 5:
+            ink[labels == label] = 255
+    return Image.fromarray(255 - ink)
+
+
+def documento_medidor_segmentado(jpeg):
+    profile = documento_medidor(jpeg)
+    if profile is None:
+        return None
+    baseline, _ = profile
+    with Image.open(BytesIO(baseline)) as image:
+        context = image.convert('RGB')
+    with Image.open(BytesIO(jpeg)) as image:
+        upright = ImageOps.exif_transpose(image).convert('RGB').transpose(Image.Transpose.ROTATE_180)
+    offset = alinear_ruedas(upright)
+    if offset is None:
+        return baseline, []
+    wide = rectificar(upright, WIDE)
+    page = Image.new('RGB', (context.width, context.height + 6 * ALTO_PANEL), 'white')
+    page.paste(context, (0, 0))
+    bands = []
+    for mode in range(6):
+        top = context.height + ALTO_PANEL * mode
+        for index in range(len(GLYPHS)):
+            digit = aislar_tinta(wide, index, mode, offset).resize((77, 105), Image.Resampling.LANCZOS)
+            page.paste(digit, (347 + index * 96, top + 30))
+        bands.append(((top + 30) / page.height, (top + 135) / page.height))
+    with BytesIO() as buffer:
+        page.save(buffer, 'JPEG', quality=92)
+        return buffer.getvalue(), bands

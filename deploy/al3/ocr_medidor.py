@@ -83,12 +83,11 @@ def documento_medidor(jpeg):
         return result.getvalue(), bands
 
 
-def lectura_coincidente(blocks, bands):
-    votes = [{}, {}]
+def palabras_medidor(blocks, minimo):
     for block in blocks:
         digits = block.get('Text', '').strip()
         score = block.get('Confidence', 0)
-        if block.get('BlockType') != 'WORD' or not re.fullmatch(r'[0-9]{6}', digits) or not 25 <= score <= 100:
+        if block.get('BlockType') != 'WORD' or not re.fullmatch(r'[0-9]{6}', digits) or not minimo <= score <= 100:
             continue
         geometry = block.get('Geometry', {})
         angle = geometry.get('RotationAngle')
@@ -102,6 +101,12 @@ def lectura_coincidente(blocks, bands):
         elif angle != 0 or polygon[0]['X'] >= polygon[1]['X']:
             continue
         center = box.get('Top', 0) + box.get('Height', 0) / 2
+        yield digits, score, center
+
+
+def lectura_coincidente(blocks, bands):
+    votes = [{}, {}]
+    for digits, score, center in palabras_medidor(blocks, 25):
         for bounds, vote in zip(bands, votes):
             if bounds[0] <= center < bounds[1]:
                 vote[digits] = max(score, vote.get(digits, 0))
@@ -112,3 +117,22 @@ def lectura_coincidente(blocks, bands):
     if max(score, second[digits]) < 35:
         return None
     return digits, (round(score, 2), round(second[digits], 2))
+
+
+def lectura_segmentada(blocks, bands):
+    votes = {}
+    for digits, score, center in palabras_medidor(blocks, 45):
+        for index, (start, end) in enumerate(bands):
+            if start <= center < end:
+                # Each family is rendered twice with slightly different thresholds.
+                family = index % 3
+                by_family = votes.setdefault(digits, {})
+                by_family[family] = max(score, by_family.get(family, 0))
+                break
+    matching = [digits for digits, scores in votes.items() if len(scores) >= 2 and max(scores.values()) >= 70]
+    if len(matching) != 1:
+        return None
+    digits = matching[0]
+    if any(max(scores.values()) >= 60 for other, scores in votes.items() if other != digits):
+        return None
+    return digits, tuple(round(score, 2) for score in votes[digits].values())
