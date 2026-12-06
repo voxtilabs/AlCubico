@@ -54,8 +54,8 @@ pipeline {
           # marcador de version desplegada
           printf 'sha=%s\\nbuild=%s\\nfecha=%s\\n' "$GIT_COMMIT" "$BUILD_NUMBER" "$(date -u +%FT%TZ)" > "$STAGING_DIR/VERSION"
           echo "--- VERSION ---"; cat "$STAGING_DIR/VERSION"
-          echo "--- curl staging /waterx/ ---"
-          curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' http://127.0.0.1/waterx/
+          echo "--- curl staging /waterx/ (Host del sitio) ---"
+          curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' -H "Host: vox4u.voxtilabs.cl" http://127.0.0.1/waterx/
         '''
       }
     }
