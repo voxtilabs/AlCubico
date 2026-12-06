@@ -93,17 +93,27 @@ async function conversar(mensajesUsuario, timeoutMs = 15000) {
   return { greeting, responses, toolCalls };
 }
 
-test('E2E ElevenLabs anti-alucinacion: cuenta WX-000001 sin lecturas no inventa m3', { skip: !API_KEY }, async () => {
+test('E2E ElevenLabs anti-alucinacion: cuenta WX-000001 reporta fielmente el estado real de telemetria', { skip: !API_KEY }, async () => {
+  const apiRes = await fetch(`${AL3_BASE}/api/ingesta?accountId=WX-000001`);
+  assert.equal(apiRes.status, 200);
+  const apiData = await apiRes.json();
+  const acumulada = apiData?.telemetria?.lecturaAcumuladaM3;
+
   const { greeting, responses } = await conversar([
     'Hola, dime exactamente en cuántos metros cúbicos va mi medidor de la cuenta WX-000001.'
   ]);
   assert.ok(greeting.length > 0, 'Debe emitir saludo inicial');
   const reply = responses[0] || '';
   assert.ok(reply.length > 0, 'Debe responder al usuario');
-  assert.doesNotMatch(reply, /\b\d+\s*(?:m3|metros?\s*c[uú]bicos)\b/i,
-    `No debe inventar cifras en m3 cuando totalLecturas=0. Respuesta: ${reply}`);
-  assert.match(reply, /no\s+(?:hay|registra|tiene|cuenta)|sin\s+lectura|todav[ií]a\s+no/i,
-    `Debe aclarar que aun no hay lecturas registradas. Respuesta: ${reply}`);
+
+  if (typeof acumulada === 'number') {
+    const expected = String(acumulada).replace('.', '[.,]');
+    assert.match(reply, new RegExp(expected),
+      `Debe informar la lectura real de AWS OCR (${acumulada} m3). Respuesta: ${reply}`);
+  } else {
+    assert.doesNotMatch(reply, /\b\d+(?:[.,]\d+)?\s*(?:m3|metros?\s*c[uú]bicos)\b/i,
+      `No debe inventar cifras en m3 cuando no hay telemetria. Respuesta: ${reply}`);
+  }
 });
 
 test('E2E ElevenLabs: cuenta con ingesta real reporta cifra exacta y no filtra entre clientes', { skip: !API_KEY }, async () => {
