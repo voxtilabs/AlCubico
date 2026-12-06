@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso | Al C&uacute;bico</title>
+  <link rel="stylesheet" href="./acceso.css">
+  <script src="./acceso.js" defer></script>
+</head>
+<body>
+  <main class="access">
+    <section class="paper" aria-label="Acceso a Al C&uacute;bico">
+      <a class="brand" href="/" aria-label="Al C&uacute;bico, inicio"><b>AL<span>3</span></b><small>AL C&Uacute;BICO</small></a>
+      <div class="form-area" id="login">
+        <p class="eyebrow">PORTAL AL C&Uacute;BICO</p>
+        <h1>Iniciar sesi&oacute;n</h1>
+        <form>
+          <label>Correo electr&oacute;nico<input type="email" autocomplete="email" required></label>
+          <label>Contrase&ntilde;a<input type="password" autocomplete="current-password" required></label>
+          <button type="submit" disabled>Iniciar sesi&oacute;n</button>
+        </form>
+        <p class="switch">&iquest;No tienes cuenta? <a href="#registro">Crear cuenta</a></p>
+      </div>
+      <div class="form-area" id="registro" hidden>
+        <p class="eyebrow">PORTAL AL C&Uacute;BICO</p>
+        <h1>Crear cuenta</h1>
+        <form>
+          <label>Nombre completo<input type="text" autocomplete="name" required></label>
+          <label>Correo electr&oacute;nico<input type="email" autocomplete="email" required></label>
+          <label>Contrase&ntilde;a<input type="password" autocomplete="new-password" required></label>
+          <button type="submit" disabled>Crear cuenta</button>
+        </form>
+        <p class="switch">&iquest;Ya tienes cuenta? <a href="#login">Iniciar sesi&oacute;n</a></p>
+      </div>
+      <p class="preview">Vista de dise&ntilde;o &middot; Cuentas a&uacute;n no habilitadas</p>
+    </section>
+    <aside class="art" aria-labelledby="art-title">
+      <div class="art-copy">
+        <p class="eyebrow">AL3 / GESTI&Oacute;N H&Iacute;DRICA</p>
+        <p id="art-title">Desde<br>la lente<span>.</span></p>
+      </div>
+      <img src="./lente.svg" alt="" width="800" height="800">
+      <p class="art-caption">01 &mdash; &Oacute;PTICA DEL AGUA</p>
+    </aside>
+  </main>
+</body>
+</html>

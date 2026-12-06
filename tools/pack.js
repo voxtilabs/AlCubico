@@ -27,18 +27,27 @@ function sha256(file) {
   return h.digest('hex');
 }
 
+function listFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isFile()) return [entry.name];
+    if (!entry.isDirectory()) return [];
+    return listFiles(path.join(dir, entry.name)).map((file) => `${entry.name}/${file}`);
+  });
+}
+
 function main() {
   if (!fs.existsSync(srcDir)) fail('no existe site/');
   fs.rmSync(distDir, { recursive: true, force: true });
   fs.mkdirSync(distDir, { recursive: true });
 
-  const files = fs.readdirSync(srcDir).filter((f) => fs.statSync(path.join(srcDir, f)).isFile());
+  const files = listFiles(srcDir);
   if (files.length === 0) fail('site/ vacio');
 
   const sums = [];
   for (const f of files.sort()) {
     const from = path.join(srcDir, f);
     const to = path.join(distDir, f);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(from, to);
     const hex = sha256(to);
     sums.push(`${hex}  ${f}`);

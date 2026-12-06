@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <radialGradient id="ocean" cx="38%" cy="32%" r="67%">
+      <stop stop-color="#45878e"/><stop offset=".48" stop-color="#193d55"/><stop offset="1" stop-color="#080f20"/>
+    </radialGradient>
+    <linearGradient id="metal" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c0fff3"/><stop offset=".37" stop-color="#43858b"/><stop offset=".72" stop-color="#31446c"/><stop offset="1" stop-color="#81d8d1"/>
+    </linearGradient>
+    <radialGradient id="halo"><stop stop-color="#65edd3" stop-opacity=".25"/><stop offset="1" stop-color="#65edd3" stop-opacity="0"/></radialGradient>
+    <pattern id="lines" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1h5" stroke="#b9fff0" stroke-opacity=".12"/></pattern>
+    <clipPath id="glass"><circle cx="400" cy="400" r="272"/></clipPath>
+  </defs>
+  <circle cx="400" cy="400" r="396" fill="url(#halo)"/>
+  <g fill="none" stroke="#84c9c9">
+    <circle cx="400" cy="400" r="356" opacity=".28"/>
+    <circle cx="400" cy="400" r="329" stroke-dasharray="1 8" stroke-width="7" opacity=".46"/>
+    <circle cx="400" cy="400" r="311" stroke="url(#metal)" stroke-width="3"/>
+    <circle cx="400" cy="400" r="298" opacity=".7"/>
+    <path d="M96 253v-47h47m514 0h47v47M96 547v47h47m514 0h47v-47" opacity=".65"/>
+  </g>
+  <circle cx="400" cy="400" r="282" fill="#0a1423" stroke="url(#metal)" stroke-width="2"/>
+  <g clip-path="url(#glass)">
+    <circle cx="400" cy="400" r="272" fill="url(#ocean)"/>
+    <g fill="none" stroke="url(#metal)" transform="rotate(-31 400 400)">
+      <path d="M91 314Q200 205 344 334T721 294M76 337Q211 215 350 354T727 312M72 362Q218 224 356 373T733 329M75 387Q223 239 361 391T737 349M76 414Q232 253 365 410T739 369M76 441Q240 268 367 429T742 390M70 467Q245 281 373 449T742 413M64 491Q251 297 377 468T748 435M59 517Q253 313 382 487T755 457M53 543Q260 329 386 503T761 483M49 568Q269 345 396 521T769 507M47 596Q278 365 400 539T775 530" stroke-width="2.5"/>
+      <path d="M61 640Q290 389 415 563T791 560M61 671Q310 409 425 587T796 590" stroke-width="6" opacity=".42"/>
+    </g>
+    <path d="M110 140h580v540H110z" fill="url(#lines)"/>
+  </g>
+  <g fill="none" stroke="#c0fff3" opacity=".68"><path d="M400 374v52m-26-26h52"/><circle cx="400" cy="400" r="49" stroke-dasharray="3 7"/></g>
+  <path d="M157 209a309 309 0 0 1 127-98m313 527a309 309 0 0 0 79-95" fill="none" stroke="#9cf3e3" stroke-width="4" stroke-linecap="round"/>
+</svg>
