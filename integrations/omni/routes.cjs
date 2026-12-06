@@ -10,7 +10,9 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
     const outgoing=path==='/api/omni/whatsapp/accepted';
     const checkLink=path==='/api/omni/whatsapp/link-status';
     const photo=path==='/api/omni/whatsapp/latest-photo'||path==='/api/omni/whatsapp/bill';
-    if(!voice&&!incoming&&!outgoing&&!checkLink&&!photo)return false;
+    const callback=path==='/api/omni/whatsapp/callback';
+    const bind=path==='/api/omni/whatsapp/callback/bind';
+    if(!voice&&!incoming&&!outgoing&&!checkLink&&!photo&&!callback&&!bind)return false;
     const answer=(s,b)=>{send(res,s,b);return true;};
     if(!enabled||req.method!=='POST')return answer(404,{error:'not_found'});
     const key=voice?env.OMNI_VOXIA_TOKEN:env.OMNI_WHATSAPP_TOKEN;
@@ -37,6 +39,22 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
       if(checkLink){
         if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT)return answer(403,{error:'invalid_scope'});
         return answer(200,{linked:await store.isLinked({sourceAccount:b.sourceAccount,sourceChat:b.sourceChat})});
+      }
+      if(callback){
+        // Read-only: resolves the link through the already stored message.
+        if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||env.ALCUBICO_WHATSAPP_FACTS!=='1')return answer(403,{error:'invalid_scope'});
+        if(typeof b.sourceChat!=='string'||!b.sourceChat||b.sourceChat.length>512||typeof b.sourceMessage!=='string'||!b.sourceMessage||b.sourceMessage.length>512||typeof b.text!=='string'||!b.text.trim()||b.text.length>16000||typeof b.at!=='string'||!Number.isFinite(Date.parse(b.at)))return answer(400,{error:'invalid_event'});
+        const data=await store.callbackContext({sourceAccount:b.sourceAccount,sourceChat:b.sourceChat,sourceMessage:b.sourceMessage});
+        return answer(200,data||{linked:false});
+      }
+      if(bind){
+        if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||env.ALCUBICO_WHATSAPP_FACTS!=='1')return answer(403,{error:'invalid_scope'});
+        if(typeof b.sourceChat!=='string'||!b.sourceChat||b.sourceChat.length>512||typeof b.sourceMessage!=='string'||!b.sourceMessage||b.sourceMessage.length>512||typeof b.callId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(b.callId))return answer(400,{error:'invalid_call'});
+        if(!env.SIP_VOXIA_TENANT||!env.SIP_VOXIA_AGENT)return answer(503,{error:'not_configured'});
+        const data=await store.bindVoiceCall({sourceAccount:b.sourceAccount,sourceChat:b.sourceChat,sourceMessage:b.sourceMessage,tenant:env.SIP_VOXIA_TENANT,agent:env.SIP_VOXIA_AGENT,callId:b.callId});
+        if(!data)return answer(404,{error:'not_linked'});
+        if(data.bound)return answer(200,{bound:true,caseId:data.caseId});
+        return answer(409,{error:'call_already_bound'});
       }
       if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||typeof b.sourceChat!=='string'||!b.sourceChat||b.sourceChat.length>512||typeof b.sourceMessage!=='string'||!b.sourceMessage||b.sourceMessage.length>512||typeof b.text!=='string'||!b.text.trim()||b.text.length>16000||typeof b.at!=='string'||!Number.isFinite(Date.parse(b.at)))return answer(400,{error:'invalid_event'});
       const entry={sourceAccount:b.sourceAccount,sourceChat:b.sourceChat,sourceMessage:b.sourceMessage,at:b.at,text:b.text};
