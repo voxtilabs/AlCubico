@@ -255,6 +255,19 @@ def tick():
                     text='¿Me indicas tu número de cliente para verificar el suministro antes de compartir el archivo?'
                 elif request_kind=='report':
                     attachment=('informe.pdf','application/pdf',FILES['report'](facts));text='Informe de cuenta · '+case
+                elif request_kind=='bill':
+                    asked=FILES['bill_period'](' '.join(part['body'] for part in batch))
+                    def find(period):
+                        return post('http://127.0.0.1:5185/api/omni/whatsapp/bill',{'sourceAccount':ACCOUNT,'sourceChat':case_chat(part),'sourceMessage':part['mid'],**({'period':period} if period else {})},{'Authorization':'Bearer '+CFG['OMNI_WHATSAPP_TOKEN']},8*1024*1024)
+                    found=find(asked);prefix=''
+                    if found.get('caseId')==case and not (found.get('bill') or {}).get('content') and asked:
+                        found=find(None);prefix=f'No tengo una boleta de {FILES["month_name"](asked)}. Te adjunto la más reciente.\n'
+                    if found.get('caseId')!=case:return
+                    bill=found.get('bill') or {}
+                    if bill.get('content'):
+                        attachment=FILES['document'](bill);text=FILES['bill_caption'](bill,prefix)
+                    elif found.get('folio'):text=f'La boleta {found["folio"]} está registrada, pero no tiene documento para adjuntar. Puedes verla en tu oficina: '+FILES['OFFICE']
+                    else:text='No encontré una boleta registrada para este suministro.'
                 else:
                     evidence=post('http://127.0.0.1:5185/api/omni/whatsapp/latest-photo',{'sourceAccount':ACCOUNT,'sourceChat':case_chat(part),'sourceMessage':part['mid']},{'Authorization':'Bearer '+CFG['OMNI_WHATSAPP_TOKEN']},8*1024*1024)
                     if evidence.get('caseId')!=case:return

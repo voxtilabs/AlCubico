@@ -1,5 +1,6 @@
 """Send requested account evidence directly as a binary inbox attachment."""
 import base64
+import datetime
 import hashlib
 import json
 import re
@@ -7,14 +8,63 @@ import secrets
 import unicodedata
 import urllib.parse
 import urllib.request
+from zoneinfo import ZoneInfo
 
 LIMIT = 5 * 1024 * 1024
 
 
+MONTHS = dict(enero=1, febrero=2, marzo=3, abril=4, mayo=5, junio=6, julio=7, agosto=8, septiembre=9, setiembre=9, octubre=10, noviembre=11, diciembre=12)
+MONTH_NAMES = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+KINDS = {'foto': 'photo', 'captura': 'photo', 'imagen': 'photo', 'informe': 'report', 'reporte': 'report', 'boleta': 'bill', 'factura': 'bill'}
+OFFICE = 'https://al3.voxtilabs.cl/demo-alcubico/#/cliente'
+
+
+def fold(text):
+    return ''.join(c for c in unicodedata.normalize('NFD', text.casefold()) if not unicodedata.combining(c))
+
+
+def bill_period(text, now=None):
+    m = re.search(r'\b(?:de[l]?\s+)?(' + '|'.join(MONTHS) + r')\b(?![^.]*20\d\d)', fold(text))
+    if not m: return None
+    now = now or datetime.datetime.now(ZoneInfo('America/Santiago'))
+    year = now.year if MONTHS[m[1]] <= now.month else now.year - 1
+    return f'{year}-{MONTHS[m[1]]:02d}'
+
+
+def month_name(period):
+    return MONTH_NAMES[int(period[5:7])]
+
+
 def intent(text):
-    text = ''.join(c for c in unicodedata.normalize('NFD', text.casefold()) if not unicodedata.combining(c)).strip(' ?!¿¡.\n')
-    m = re.fullmatch(r'(?:(?:hola[, ]+)?(?:por favor[, ]+)?(?:me (?:puedes |podrias )?(?:mandar|enviar|mostrar)|(?:manda|envia|muestra)(?:me)?|quiero(?: ver)?|necesito(?: ver)?)\s+)?(?:(?:una?|la|el|mi|ultima?|la ultima)\s+)*(foto|captura|imagen|informe|reporte)(?: (?:de(?:l| mi)? |del )(?:medidor|consumo|cuenta|suministro))?(?: en pdf)?(?:[, ]+por favor)?', text)
-    return ('photo' if m[1] in ('foto','captura','imagen') else 'report') if m else None
+    # A request must be a whole short message; refusals and mixed requests go to the assistant.
+    flat = ' '.join(fold(text).split()).strip(' ?!¿¡.')
+    if re.search(r'\b(?:no|nunca|sin)\b', flat) or re.search(r'\b(?:llam|llamar|llamen|llames|telefono|aud[iu]o|humano|persona|ejecutivo)\w*', flat):
+        return None
+    m = re.fullmatch(r'(?:(?:hola(?: a todos)?|buenas|estimados)?[, ]*(?:por favor[, ]+|xfavor[, ]+)?)?(?:(?:me (?:puedes |podrias |podrian |pueden )?(?:mandar|enviar|mostrar|pasar|dar)|(?:manda|envia|muestra|pasa|dame)(?:me|le|nos)?|quiero(?: ver| tener)?|necesito(?: ver| tener)?|puedo (?:ver|tener|obtener)?)\s+)?'
+                     r'(?:(?:un|una|la|el|mi|mis|las|los|ultima?|la ultima|el ultimo|mi ultima|mi ultimo)\s+)*'
+                     r'(foto|captura|imagen|informe|reporte|boleta|factura)(s)?'
+                     r'((?:\s+(?:en\s+)?(?:pdf|del?\s+(?:medidor|consumo|cuenta|suministro)|de\s+(?:' + '|'.join(MONTHS) + r')(?:\s+de\s+20\d\d)?|impaga|impago|vencida|pagada|del\s+mes|reciente|actual))*)?'
+                     r'(?:[, ]+(?:por favor|porfavor|porfa|xfavor))?', flat)
+    return KINDS[m[1]] if m else None
+
+
+def money(value):
+    return f'CLP {value:,}'.replace(',', '.') if type(value) is int else 'Monto sin registro'
+
+
+def bill_caption(bill, prefix=''):
+    month = bill.get('periodo') or ''
+    try: name = MONTH_NAMES[int(month[5:7])] + (' ' + month[:4] if month[:4] else '')
+    except (ValueError, IndexError): name = month
+    total = money(bill.get('total_clp')); status = {'paid': 'Pagada', 'unpaid': 'Impaga'}.get(bill.get('pago'), 'Pago por confirmar')
+    due = (bill.get('vencimiento') or '')[8:10] + '/' + (bill.get('vencimiento') or '')[5:7] + '/' + (bill.get('vencimiento') or '')[:4]
+    return (prefix + f"Boleta de {name} · {bill.get('folio', '')}\n{total} · {status}" + (f", vence el {due}" if due.count('/') == 2 else '')).strip()
+
+
+def document(value):
+    raw = base64.b64decode(value['content'], validate=True)
+    if not 0 < len(raw) <= LIMIT or not raw.startswith(b'%PDF-'): raise ValueError('invalid_document')
+    return 'boleta.pdf', 'application/pdf', raw
 
 
 def report(facts):

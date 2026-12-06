@@ -9,7 +9,7 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
     const incoming=path==='/api/omni/whatsapp/received';
     const outgoing=path==='/api/omni/whatsapp/accepted';
     const checkLink=path==='/api/omni/whatsapp/link-status';
-    const photo=path==='/api/omni/whatsapp/latest-photo';
+    const photo=path==='/api/omni/whatsapp/latest-photo'||path==='/api/omni/whatsapp/bill';
     if(!voice&&!incoming&&!outgoing&&!checkLink&&!photo)return false;
     const answer=(s,b)=>{send(res,s,b);return true;};
     if(!enabled||req.method!=='POST')return answer(404,{error:'not_found'});
@@ -32,7 +32,7 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
       }
       if(photo){
         if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||env.ALCUBICO_WHATSAPP_FACTS!=='1')return answer(403,{error:'invalid_scope'});
-        const data=await store.latestMeterPhoto(b);return data?answer(200,data):answer(404,{error:'not_linked'});
+        const data=path.endsWith('/bill')?await store.customerBill(b):await store.latestMeterPhoto(b);return data?answer(200,data):answer(404,{error:'not_linked'});
       }
       if(checkLink){
         if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT)return answer(403,{error:'invalid_scope'});

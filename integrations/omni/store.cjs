@@ -147,6 +147,15 @@ function crearStore({ query } = {}) {
           (SELECT json_build_object('mime',p.mime,'content',replace(encode(p.picture,'base64'),chr(10),''))
            FROM public.client_meter_photos p WHERE p.account_id=t.account_id ORDER BY p.taken_at DESC,p.id LIMIT 1)) FROM target t`);
     },
+    async customerBill({sourceAccount,sourceChat,sourceMessage,period}) {
+      if (![sourceAccount,sourceChat,sourceMessage].every(validId) || (period !== undefined && !/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(period))) return null;
+      const scope = `FROM public.client_bills b WHERE b.account_id=t.account_id AND (SELECT i.data->>'period' IS NULL FROM input i OR to_char(b.period,'YYYY-MM')=(SELECT i.data->>'period' FROM input i))`;
+      return run({sourceAccount,sourceChat,sourceMessage,...(period?{period}:{})},`WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+        SELECT json_build_object('caseId',t.case_id,'accountId',t.account_id,
+          'folio',(SELECT b.folio ${scope} ORDER BY b.period DESC,b.folio LIMIT 1),
+          'bill',(SELECT json_build_object('folio',b.folio,'periodo',to_char(b.period,'YYYY-MM'),'vencimiento',b.due_date,'total_clp',b.total_clp,'pago',b.payment_status,'content',replace(encode(b.pdf,'base64'),chr(10),'')) ${scope} AND b.pdf IS NOT NULL
+            ORDER BY (b.payment_status='unpaid') DESC,b.period DESC,b.folio LIMIT 1)) FROM target t`);
+    },
     inbound: (event) => save(event, 'customer', INBOUND),
     customerFacts: (event) => run({sourceAccount:event.sourceAccount,sourceChat:event.sourceChat,sourceMessage:event.sourceMessage}, CUSTOMER_FACTS),
     outbound: (event) => save(event, 'agent', OUTBOUND),
