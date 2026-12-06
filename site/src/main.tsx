@@ -31,17 +31,19 @@ function App({ session }: { session: Session }) {
   const [cases, setCases] = useState<CaseItem[] | null>(null);
   const [adminDbDown, setAdminDbDown] = useState(false);
   const readOnly = !cases?.length;
+  const modeKey = admin ? 'alcubico-mode' : 'alcubico-oficina-mode';
   const [mode, setMode] = useState<'dia' | 'noche'>(() => {
     let saved: string | null = null;
-    try { saved = localStorage.getItem('alcubico-mode'); } catch { /* Storage may be blocked. */ }
+    try { saved = localStorage.getItem(modeKey); } catch { /* Storage may be blocked. */ }
     if (saved === 'dia' || saved === 'noche') return saved;
+    if (!admin) return 'noche';
     return typeof window.matchMedia !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'dia';
   });
 
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
-    try { localStorage.setItem('alcubico-mode', mode); } catch { /* Theme still works in memory. */ }
-  }, [mode]);
+    try { localStorage.setItem(modeKey, mode); } catch { /* Theme still works in memory. */ }
+  }, [mode, modeKey]);
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());

@@ -10,7 +10,35 @@
   overflow-wrap: anywhere;
 }
 
-.oc[data-office-mode='noche'] { --oc-bar: #7484ff; }
+.oc[data-office-mode='noche'] {
+  --bg: #10141d;
+  --bg-raised: #1a222d;
+  --bg-rest: #202b3b;
+  --border: #303c4d;
+  --border-strong: #586b84;
+  --text: #eff3f9;
+  --text-body: #c8d3e2;
+  --text-muted: #a6b6ca;
+  --paper: #1c2635;
+  --paper-ink: var(--text);
+  --paper-muted: var(--text-muted);
+  --action-text: #a6c8ff;
+  --action-soft: #22344f;
+  --action-soft-br: #3c5274;
+  --focus: #99c5ff;
+  --oc-bar: #86b5ff;
+}
+.oc[data-office-mode='noche'] .oc-header { background: #131a24; }
+.oc[data-office-mode='noche'] .oc-account {
+  background: linear-gradient(110deg,#1a2330,#202c3b);
+}
+.oc[data-office-mode='noche'] .oc-account dd,
+.oc[data-office-mode='noche'] .oc-payment-summary dd { letter-spacing: -.025em; }
+.oc[data-office-mode='noche'] .oc-account .oc-code { color: var(--action-text); }
+#root:has(.oc[data-office-mode='noche']) > .session-strip {
+  background: #131a24; color: #c8d3e2;
+}
+#root:has(.oc[data-office-mode='noche']) > .session-strip button { color: #a6c8ff; }
 .oc h1, .oc h2, .oc p, .oc dl, .oc dd, .oc figure { margin: 0; }
 .oc h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 650; line-height: 1.08; letter-spacing: -.035em; }
 .oc h2 { font-size: clamp(1.2rem, 2.7vw, 1.45rem); font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }
