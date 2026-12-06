@@ -3,6 +3,8 @@
 import base64
 from contextlib import closing
 from functools import lru_cache
+import hmac
+import json
 import os
 import re
 
@@ -12,6 +14,23 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 MAX_BYTES = 2 * 1024 * 1024
 PHOTO_PATH = re.compile(r"/foto/([0-9a-f]{32})\.jpg")
+
+
+def json_response(status, payload):
+    return {
+        "statusCode": status,
+        "headers": {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"},
+        "body": json.dumps(payload),
+    }
+
+
+def lambda_handler(event, _context):
+    expected = os.environ.get("AL3_SOURCE_TOKEN", "")
+    supplied = (event.get("headers") or {}).get("authorization", "")
+    if len(expected) < 32 or not isinstance(supplied, str) or not supplied.isascii() \
+            or not hmac.compare_digest(supplied, "Bearer " + expected):
+        return json_response(401, {"error": "unauthorized"})
+    return read_photo(event, json_response) or json_response(404, {"error": "not_found"})
 
 
 @lru_cache(maxsize=1)

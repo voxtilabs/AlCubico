@@ -131,14 +131,20 @@ export function crearTelemetria(invocar: InvocarResumen): (accountId: string) =>
   return async (accountId) => accountId === cuentaTelemetria.id ? normalizarResumen(await invocar()) : null;
 }
 
-export function crearInvocadorHttps(url: string, token: string, fetchImpl: typeof fetch = fetch) {
+function endpointLambda(url: string): URL {
   const endpoint = new URL(url);
   if (endpoint.protocol !== 'https:' || !/^[a-z0-9]+\.lambda-url\.us-east-2\.on\.aws$/.test(endpoint.hostname)
       || endpoint.port || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== '/') {
     throw new Error('url_telemetria_invalida');
   }
-  function solicitar(path: string) {
-    return fetchImpl(new URL(path, endpoint), { headers: { Authorization: `Bearer ${token}` },
+  return endpoint;
+}
+
+export function crearInvocadorHttps(url: string, token: string, fetchImpl: typeof fetch = fetch, urlFotos = url) {
+  const endpoint = endpointLambda(url);
+  const endpointFotos = endpointLambda(urlFotos);
+  function solicitar(path: string, origen = endpoint) {
+    return fetchImpl(new URL(path, origen), { headers: { Authorization: `Bearer ${token}` },
       redirect: 'error', signal: AbortSignal.timeout(6000) });
   }
   async function leer(path: string): Promise<unknown> {
@@ -154,7 +160,7 @@ export function crearInvocadorHttps(url: string, token: string, fetchImpl: typeo
   };
   return { resumen, foto: async (id: string) => {
     if (!/^[a-f0-9]{32}$/.test(id)) return null;
-    const response = await solicitar('/foto/' + id + '.jpg');
+    const response = await solicitar('/foto/' + id + '.jpg', endpointFotos);
     if (response.status === 404) return null;
     if (!response.ok || response.headers.get('content-type') !== 'image/jpeg') throw new Error('foto_no_disponible');
     const bytes = Buffer.from(await response.arrayBuffer());
@@ -196,8 +202,9 @@ export function cargarConfiguracionTelemetria(directory = process.env.CREDENTIAL
     const token = readFileSync(join(directory, 'telemetria-token'), 'utf8').trim();
     const upstreamToken = readFileSync(join(directory, 'lector-token'), 'utf8').trim();
     if (token.length < 32 || upstreamToken.length < 32) return null;
-    const lector = crearInvocadorHttps(url, upstreamToken);
-    const copia = process.env.AL3_EVIDENCE_LOCAL_DIR;
+    const evidencia = process.env.AL3_EVIDENCE_AWS_URL;
+    const lector = crearInvocadorHttps(url, upstreamToken, fetch, evidencia ?? url);
+    const copia = evidencia ? undefined : process.env.AL3_EVIDENCE_LOCAL_DIR;
     return {
       token,
       voxiaTenant: process.env.AL3_TELEMETRIA_VOXIA_TENANT,

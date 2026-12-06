@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { test } = require('node:test');
 const { crearServidorTelemetria } = require('../lib/telemetria-http.ts');
-const { crearTelemetria, normalizarResumen } = require('../lib/telemetria.ts');
+const { crearInvocadorHttps, crearTelemetria, normalizarResumen } = require('../lib/telemetria.ts');
 const { evaluarConsumo } = require('../lib/consumo-telemetria.ts');
 
 const enRevision = [{ data_mode: 'aws', valid_captures: 0, review_captures: 3, covered_days: 0,
@@ -131,4 +131,26 @@ test('proyecta el cierre con cobertura suficiente e identifica tres días de aum
     mes: '2026-12', consumoObservadoLitros: 1600, consumoProyectadoLitros: 4960, montoReferencialClp: 8078, diasBase: 10,
   });
   assert.equal(evaluarConsumo('Santiago', diarias, [], ahora).cierreMes.montoReferencialClp, null);
+});
+
+test('los JPEG salen por el lector de evidencia de AWS y las métricas conservan su origen', async () => {
+  const metricas = 'https://metricas.lambda-url.us-east-2.on.aws/';
+  const fotos = 'https://evidencia.lambda-url.us-east-2.on.aws/';
+  const id = 'a'.repeat(32);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xff, 0xd9]);
+  const urls = [];
+  const invocador = crearInvocadorHttps(metricas, 'test-only', async (url, options) => {
+    urls.push(String(url));
+    assert.equal(options.headers.Authorization, 'Bearer test-only');
+    assert.equal(options.redirect, 'error');
+    return url.href.startsWith(fotos)
+      ? new Response(jpeg, { headers: { 'Content-Type': 'image/jpeg' } })
+      : Response.json(enRevision);
+  }, fotos);
+  await invocador.resumen();
+  assert.deepEqual(await invocador.foto(id), jpeg);
+  assert.equal(await invocador.foto('invalid'), null);
+  assert.deepEqual(urls, [
+    metricas + 'summary', metricas + 'daily', metricas + 'captures', fotos + 'foto/' + id + '.jpg',
+  ]);
 });
