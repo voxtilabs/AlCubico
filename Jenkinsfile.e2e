@@ -1,0 +1,56 @@
+// AlCubico (AL3) — Pipeline de pruebas E2E anti-alucinaciones para ElevenLabs.
+// Ejecuta typecheck, unit/server tests y E2E real contra ElevenLabs ConvAI + /api/ingesta.
+
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+  }
+
+  triggers {
+    pollSCM('H/5 * * * *')
+  }
+
+  environment {
+    ELEVENLABS_API_KEY = credentials('elevenlabs-api-key')
+    ELEVENLABS_AGENT_ID = 'agent_2301m94s9x7cf5js06zrhskzz2wp'
+    AL3_BASE_URL = 'https://al3.voxtilabs.cl'
+  }
+
+  stages {
+    stage('Setup') {
+      steps {
+        sh '''
+          set -eu
+          node --version
+          pnpm install --frozen-lockfile
+        '''
+      }
+    }
+
+    stage('Validate Unit & Server') {
+      steps {
+        sh 'pnpm typecheck'
+        sh 'node --test'
+      }
+    }
+
+    stage('E2E ElevenLabs Anti-Hallucination') {
+      steps {
+        sh 'node --test test/e2e-elevenlabs.mjs'
+      }
+    }
+  }
+
+  post {
+    success {
+      echo 'AL3 E2E ElevenLabs: 0 alucinaciones, aislamiento y lectura real verificados.'
+    }
+    failure {
+      echo 'AL3 E2E ElevenLabs: fallo en validacion o prueba E2E.'
+    }
+  }
+}
