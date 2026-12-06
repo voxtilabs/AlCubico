@@ -196,8 +196,8 @@ test('aplicación real: idempotente al repetir, respeta lo ajeno y falla cerrado
     assert.equal(n('SELECT count(*) FROM accounts'), 17);          // 4 semilla + 1 ajena + 12 nuevas
     assert.equal(n('SELECT count(*) FROM readings'), 90);          // 9 semilla + 81 nuevas
     assert.equal(n('SELECT count(*) FROM client_bills'), 64);
-    assert.equal(n('SELECT count(*) FROM cases'), 7);              // 4 semilla + 3 nuevas
-    assert.equal(n('SELECT count(*) FROM case_events'), 8);        // solo los de db/seed.sql: la muestra no crea conversaciones
+    assert.equal(n('SELECT count(*) FROM cases'), 15);             // 12 semilla (4 + 8 historia) + 3 nuevas
+    assert.equal(n('SELECT count(*) FROM case_events'), 28);       // solo los de db/seed.sql: la muestra no crea conversaciones
     assert.equal(sql(`SELECT name FROM accounts WHERE account_id='WX-000002'`).trim(), 'Nombre Sintético Dos');
     assert.equal(sql(`SELECT name FROM accounts WHERE account_id='WX-890101'`).trim(), 'Cuenta Existente');
     assert.equal(n(`SELECT count(*) FROM case_events WHERE case_id IN ('C-202611-880203','C-202612-880209','C-202610-880212')`), 0);
@@ -265,5 +265,5 @@ test('aplicación real: idempotente al repetir, respeta lo ajeno y falla cerrado
     assert.equal(sql(`SELECT name FROM accounts WHERE account_id='WX-890101'`).trim(), 'Cuenta Existente');
     assert.equal(n('SELECT count(*) FROM accounts'), 17);
     assert.equal(n('SELECT count(*) FROM client_bills'), 64);
-    assert.equal(n('SELECT count(*) FROM case_events'), 8);
+    assert.equal(n('SELECT count(*) FROM case_events'), 28);
   });
