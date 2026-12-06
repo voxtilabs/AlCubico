@@ -520,6 +520,7 @@ components:
           example: 125000
         cargoId:
           type: string
+          pattern: '^CARGO-[0-9]{6}-[0-9]{6}$'
           example: CARGO-202612-000001
     CargoConflict:
       type: object
@@ -533,6 +534,11 @@ components:
           type: string
           enum:
             - revision
+            - retroceso
+            - cuenta_distinta
+            - no_consecutivas
+            - tarifa_invalida
+            - lectura_invalida
           example: revision
         periodo:
           type: string
