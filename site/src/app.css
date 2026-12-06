@@ -96,6 +96,10 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .client-stack { display: flex; width: min(720px, 100%); flex-direction: column; gap: 16px; }
 .client-stack .detail-section { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-raised); }
 .client-stack .detail-section + .detail-section { margin-top: 0; }
+.telemetria-metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; margin: 12px 0; }
+.telemetria-metricas dt { color: var(--text-muted); font-size: 12px; }
+.telemetria-metricas dd { margin: 3px 0 0; font-size: 15px; font-weight: 600; }
+.telemetria-cierre > div { border: 1px solid var(--border); border-radius: var(--radius-control); padding: 10px; }
 .client-stack .section-title :is(h1, h2) { margin: 0; font-size: 16px; }
 .client-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .client-table th { padding: 8px 10px; border-bottom: 1px solid var(--border-strong); color: var(--text-muted); font-size: 11px; font-weight: 550; text-align: left; }

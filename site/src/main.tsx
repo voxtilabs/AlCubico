@@ -1,4 +1,5 @@
 import { Access, type Session } from './Access';
+import { ClientTelemetria, cuentaConTelemetria } from './ClientTelemetria';
 import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -31,6 +32,8 @@ function App({ session }: { session: Session }) {
   const [lecturas, setLecturas] = useState<Reading[]>([]);
   const [adminDbDown, setAdminDbDown] = useState(false);
   const [clientDbDown, setClientDbDown] = useState(false);
+  const [reload, setReload] = useState(0);
+  const cuentaVinculada = !admin && session.accountId === cuentaConTelemetria;
   const readOnly = admin ? !cases?.length : !casoCliente;
   const [mode, setMode] = useState<'dia' | 'noche'>(() => {
     let saved: string | null = null;
@@ -75,7 +78,7 @@ function App({ session }: { session: Session }) {
       });
     }
     return () => { cancelled = true; };
-  }, [admin, session.accountId]);
+  }, [admin, session.accountId, reload]);
 
   // Escrituras persistidas en PostgreSQL (recarga → siguen ahí). Si el POST
   // falla, el evento NO se muestra: no hay estado ficticio de éxito.
@@ -116,10 +119,16 @@ function App({ session }: { session: Session }) {
     storeError, clearStoreError: () => setStoreError(null),
     dbDown: admin ? adminDbDown : clientDbDown, readOnly,
   };
-  if (admin ? cases === null : !account) return <main className="login-shell"><p>{shared.dbDown ? 'No se pudieron cargar los datos.' : admin ? 'Cargando la bandeja…' : 'Cargando tu cuenta…'}</p></main>;
+  if (admin ? cases === null : !account && !cuentaVinculada) {
+    return <main className="login-shell"><div>
+      <p role="status">{shared.dbDown ? 'No se pudieron cargar los datos.' : admin ? 'Cargando la bandeja…' : 'Cargando tu cuenta…'}</p>
+      {shared.dbDown && <button className="text-action" type="button" onClick={() => setReload(value => value + 1)}>Volver a intentar</button>}
+    </div></main>;
+  }
+  const cuentaCliente = account ?? { accountId: cuentaConTelemetria, name: '', address: '', meter: '', tariff: '' };
   return admin
     ? <AdminPortal key={route} {...shared} cases={cases!} />
-    : <ClientPortal account={account!} key={route} {...shared} lecturas={lecturas} caso={casoCliente} />;
+    : <ClientPortal account={cuentaCliente} key={route} {...shared} lecturas={lecturas} caso={casoCliente} />;
 }
 
 type PortalProps = {
@@ -149,13 +158,14 @@ type ClientTab = 'lecturas' | 'historial' | 'reclamo';
 
 function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError, clearStoreError, dbDown, readOnly, lecturas: lecturasProp }: PortalProps & { account: AccountPayload['account']; caso: CaseItem | null; lecturas: Reading[] }) {
   const [tab, setTab] = useState<ClientTab>('lecturas');
+  const telemetriaAWS = account.accountId === cuentaConTelemetria;
 
   const lecturas = [...lecturasProp].sort((a, b) => b.takenAt.localeCompare(a.takenAt));
   const ultima = lecturas[0];
   const anterior = lecturas[1];
   const casoLecturas = readOnly ? null : miCaso;
   const badge = readingBadge(casoLecturas?.readingState ?? (ultima?.legible ? 'validada' : 'revision'));
-  const consumo = ultima?.legible && anterior ? ultima.value - anterior.value : null;
+  const consumo = ultima?.legible && anterior?.legible && ultima.value >= anterior.value ? ultima.value - anterior.value : null;
 
   return (
     <div className="client-shell">
@@ -163,7 +173,7 @@ function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError,
       <header className="client-header">
         <div className="client-brand"><span className="brand-mark"><Droplets size={17} strokeWidth={2} /></span><strong>AlCubico</strong><span className="brand-divider" aria-hidden="true">/</span><span className="client-context">Mi cuenta</span></div>
         <div className="client-header-meta">
-          <span className="environment"><span className="environment-dot" />{dbDown ? 'Base demo no disponible' : 'Datos sintéticos'}</span>
+          <span className="environment"><span className="environment-dot" />{telemetriaAWS ? 'Cuenta de demostración · AWS' : dbDown ? 'Datos de cuenta no disponibles' : 'Portal cliente'}</span>
           <button className="icon-button" type="button" onClick={onMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={17} /> : <Sun size={17} />}</button>
         </div>
       </header>
@@ -172,11 +182,11 @@ function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError,
         <div className="client-account-id">
           <span className="eyebrow">Cuenta de servicio</span>
           <strong className="mono">{account.accountId}</strong>
-          <span className="client-account-detail">{account.address} · {account.tariff} · Medidor <span className="mono">{account.meter}</span></span>
+          {!telemetriaAWS && <span className="client-account-detail">{account.address} · {account.tariff} · Medidor <span className="mono">{account.meter}</span></span>}
         </div>
-        <span className={`reading-state ${badge.role === 'warn' ? 'reading-review' : 'reading-valid'}`}>
+        {!telemetriaAWS && <span className={`reading-state ${badge.role === 'warn' ? 'reading-review' : 'reading-valid'}`}>
           <span className="state-symbol">{badge.role === 'warn' ? <AlertTriangle size={13} /> : <Check size={13} />}</span>{badge.label}
-        </span>
+        </span>}
       </div>
 
       <nav className="client-tabs" aria-label="Secciones de mi cuenta">
@@ -186,15 +196,16 @@ function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError,
       </nav>
 
       <main className="client-main" id="client-main" tabIndex={-1}>
-        {tab === 'lecturas' && !ultima ? <p>Aún no hay lecturas registradas.</p> : null}
-        {tab === 'lecturas' && ultima ? <ClientLecturas lecturas={lecturas} caso={casoLecturas} ultima={ultima} anterior={anterior} consumo={consumo} /> : null}
-        {tab === 'historial' ? <ClientHistorial lecturas={lecturas} /> : null}
-        {tab === 'reclamo' && !miCaso ? <p>No tienes reclamos registrados.</p> : null}
+        {telemetriaAWS && tab !== 'reclamo' ? <ClientTelemetria historial={tab === 'historial'} /> : null}
+        {!telemetriaAWS && tab === 'lecturas' && !ultima ? <p>Aún no hay lecturas registradas.</p> : null}
+        {!telemetriaAWS && tab === 'lecturas' && ultima ? <ClientLecturas lecturas={lecturas} caso={casoLecturas} ultima={ultima} anterior={anterior} consumo={consumo} /> : null}
+        {!telemetriaAWS && tab === 'historial' ? <ClientHistorial lecturas={lecturas} /> : null}
+        {tab === 'reclamo' && !miCaso ? <p role="status">{dbDown ? 'No pudimos consultar tus reclamos. Recarga la página para volver a intentar.' : 'No tienes reclamos registrados.'}</p> : null}
         {tab === 'reclamo' && miCaso ? <ClientReclamo key={miCaso.caseId} caso={miCaso} append={append} readOnly={readOnly} /> : null}
       </main>
 
       <footer className="client-footer">
-        <span>{storeError ? `Aviso: ${storeError}` : 'Los mensajes se guardan en tu caso.'}</span>
+        <span>{storeError ? `Aviso: ${storeError}` : miCaso ? 'Los mensajes se guardan en tu caso.' : 'Portal de consulta del medidor.'}</span>
         {storeError ? <button type="button" className="text-action" onClick={clearStoreError}>Cerrar aviso</button> : null}
       </footer>
     </div>
