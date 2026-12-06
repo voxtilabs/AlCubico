@@ -5,32 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AL3 (Al Cúbico) · Gestión Hídrica Omnicanal</title>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/dashboard/bandeja.css">
+  <link rel="stylesheet" href="/dashboard/bandeja.css?v=ref2">
 </head>
 <body>
   <div class="shell">
     <aside class="rail">
       <div class="brand">
-        <div class="brand-mark">AL3</div>
+        <div class="brand-mark">al<sup>3</sup></div>
         <div class="brand-sub">Al Cúbico · VoxTi Labs</div>
       </div>
       <div class="rail-section">
+        <a class="rail-current" href="#cases-panel" aria-current="page">▤ &nbsp; Bandeja omnicanal</a>
         <div class="rail-label">Canales activos</div>
         <div class="status-item">
           <span class="dot dot-ok" id="dot-api"></span>
-          <span>Motor AL3 / WaterX</span>
+          <span>Motor AL3<small>WaterX</small></span>
         </div>
         <div class="status-item">
           <span class="dot dot-ok"></span>
-          <span>Voz SIP · Kamailio Bridge</span>
+          <span>Voz SIP<small>Kamailio Bridge</small></span>
         </div>
         <div class="status-item">
           <span class="dot dot-ok"></span>
-          <span>WhatsApp · Zernio</span>
+          <span>WhatsApp<small>Zernio</small></span>
         </div>
         <div class="status-item">
           <span class="dot dot-ok"></span>
-          <span>Telemetría · ESP32-CAM</span>
+          <span>Telemetría<small>ESP32-CAM</small></span>
         </div>
       </div>
       <div class="rail-foot">
@@ -42,7 +43,8 @@
     <main class="main">
       <header class="topbar">
         <div>
-          <h1>Bandeja Omnicanal AL3</h1>
+          <small class="crumb">AL3 &nbsp; / &nbsp; Operaciones</small>
+          <h1>Bandeja omnicanal</h1>
           <div class="accent-bar"></div>
           <p class="subtitle">Casos unificados de WhatsApp, Voz SIP y lecturas de medidor.</p>
         </div>
@@ -69,17 +71,25 @@
         </article>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="cases-panel">
         <div class="panel-head">
           <h2>Casos recientes</h2>
           <span class="badge" id="api-state">En línea</span>
         </div>
+        <div class="filters" aria-label="Filtrar casos por canal" role="group">
+          <button type="button" data-channel="todos" aria-pressed="true">Todos</button>
+          <button type="button" data-channel="whatsapp" aria-pressed="false">WhatsApp</button>
+          <button type="button" data-channel="sip" aria-pressed="false">Voz SIP</button>
+          <button type="button" data-channel="lecturas" aria-pressed="false">Lecturas</button>
+        </div>
         <div id="cases-container" class="cases-empty">
           Sin eventos registrados aún. Los webhooks de WhatsApp, SIP y ESP32-CAM aparecerán aquí en tiempo real.
         </div>
+        <div class="empty-note" hidden><strong>Aún no hay casos</strong><span>Los mensajes, llamadas y lecturas aparecerán aquí al recibir el primer evento.</span></div>
       </section>
     </main>
   </div>
   <script src="/app.js"></script>
+  <script src="/dashboard/canales.js" defer></script>
 </body>
 </html>
