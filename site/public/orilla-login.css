@@ -1,0 +1,31 @@
+/* Only the unauthenticated screen. Keep the operational form and its names intact. */
+main.al3-access {
+  --ink: #f6f7f7; --blue: #4058ec; --sheet: #191d20;
+  display: grid; grid-template-columns: minmax(0,41.8fr) minmax(0,58.2fr);
+  min-height: 100svh; color: var(--ink); background: var(--sheet); color-scheme: dark;
+}
+.al3-access .al3-paper { position: relative; display: grid; align-content: center; justify-items: center; padding: 6rem 0 4rem; background: linear-gradient(115deg,#212528,#13161b); }
+.al3-access .al3-brand { inset: 4% auto auto 8%; width: clamp(6rem,10.5vw,11rem); aspect-ratio: 5/2; background: url('./marca-orilla.png') left center/contain no-repeat; }
+.al3-access .al3-brand > * { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.al3-access .al3-paper::after { content: 'VoxTi'; position: absolute; bottom: 3%; left: 8%; font-weight: 700; }
+.al3-access .al3-form { width: 73.2%; max-width: 34rem; gap: clamp(.6rem,1.05vw,1rem); }
+.al3-access .al3-form h1 { font-size: 0; line-height: 1; }
+.al3-access .al3-form h1::before { content: 'Tu historial\A de agua'; white-space: pre-line; font-size: clamp(2.15rem,3.85vw,4.6rem); font-weight: 600; letter-spacing: -.04em; line-height: 1.02; }
+.al3-access .al3-form p { color: #bac0c5; margin: 0 0 .8rem; font-size: clamp(.78rem,1.2vw,1.06rem); }
+.al3-access .al3-form p[role='alert'] { color: #ffb5ad; }
+.al3-access .al3-form label { font-weight: 500; gap: 4px; color: #dde0e4; }
+.al3-access .al3-form input { background: #191e24; border: 1px solid #535b64; color: #f6f7f7; }
+.al3-access .al3-form :is(input,button) { min-height: 42px; border-radius: 6px; }
+.al3-access .al3-form button { text-align: left; background: var(--blue); font-weight: 650; }
+.al3-access .al3-form button::after { content: '→'; float: right; }
+.al3-access .al3-lente { display: grid; grid-template-columns: 1fr; align-content: end; padding: 8%; background: #106378 url('./orilla.webp') center/cover no-repeat; color: white; }
+.al3-access .al3-lente strong { font-size: 0; line-height: 0; }
+.al3-access .al3-lente strong::before { content: 'En la orilla\A del agua.'; white-space: pre-line; display: block; font-size: clamp(3.1rem,6.5vw,7rem); line-height: .98; font-weight: 550; letter-spacing: -.055em; }
+.al3-access .al3-lente strong br,.al3-access .al3-lente > div,.al3-access .al3-lente > p { display: none; }
+.al3-access .al3-lente::after { content: 'Consulta las lecturas de tu instalación.'; margin-top: 2.35vw; font-size: clamp(.78rem,1.2vw,1.1rem); }
+@media(max-width:700px) {
+  main.al3-access { grid-template-columns: 1fr; }
+  .al3-access .al3-paper { min-height: 32rem; }
+  .al3-access .al3-form { width: 84%; }
+  .al3-access .al3-lente { min-height: 17rem; background-position: center 45%; }
+}
