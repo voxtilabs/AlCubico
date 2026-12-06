@@ -314,6 +314,11 @@ const omniRoutes = process.env.ALCUBICO_OMNI_ENABLED === '1' ? require('./integr
   query: (sql: string) => new Promise<string>((resolve,reject) => queryStdin(sql,(err,out)=>err?reject(err):resolve(out))),
   readBody: (req: IncomingMessage) => new Promise<unknown>((resolve,reject)=>readBody(req,(err,data)=>err?reject(err):resolve(data))),
 }) : null;
+const templateRoutes = process.env.ALCUBICO_TEMPLATES_ENABLED === '1' ? require('./integrations/templates/routes.cjs').makeTemplateRoutes({
+  env: process.env, send: sendJson,
+  query: (sql: string) => new Promise<string>((resolve,reject)=>queryStdin(sql,(err,out)=>err?reject(err):resolve(out))),
+  readBody: (req: IncomingMessage) => new Promise<unknown>((resolve,reject)=>readBody(req,(err,data)=>err?reject(err):resolve(data))),
+}) : null;
 const server = http.createServer(async (req, res) => {
   let pathname;
   try {
@@ -327,6 +332,10 @@ const server = http.createServer(async (req, res) => {
     return query('SELECT 1', (err, _out) => (err ? sendError(res, err) : sendJson(res, 200, { ok: true, db: 'up' })));
   }
 
+  if (pathname === '/api/templates/zernio/webhook' || pathname === '/api/templates/attempts') {
+    if (templateRoutes && await templateRoutes(req,res,pathname)) return;
+    return sendJson(res,404,{error:'not_found'});
+  }
   if (pathname.startsWith('/api/omni/')) {
     if (omniRoutes && await omniRoutes(req,res,pathname)) return;
     return sendJson(res,404,{error:'not_found'});
@@ -340,6 +349,11 @@ const server = http.createServer(async (req, res) => {
   }
   if (!principal) return;
   const forbidden = () => sendJson(res, 403, { error: 'Acceso no permitido' });
+  if (/^\/api\/cases\/C-[0-9]{6}-[0-9]{6}\/template-deliveries$/.test(pathname) && req.method === 'GET') {
+    if (principal.role !== 'admin') return forbidden();
+    if (templateRoutes && await templateRoutes(req,res,pathname,principal)) return;
+    return sendJson(res,200,{enabled:false,deliveries:[]});
+  }
   const accountMatch = ACCOUNT_PATH.exec(pathname);
   if (accountMatch && req.method === 'GET') {
     if (principal.role !== 'client' || accountMatch[1] !== principal.accountId) return forbidden();
