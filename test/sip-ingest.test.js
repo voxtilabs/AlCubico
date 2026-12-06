@@ -74,6 +74,24 @@ test('SQLite REAL epoch: lectura en orden estable, texto intacto y sin escribir 
   assert.deepEqual(readFileSync(f.sqlitePath), original);
 });
 
+test('acepta el canal de una llamada saliente pedida a la API y rechaza variantes fuera de alcance', (t) => {
+  const f = fixture(t);
+  f.call('outbound', { channel: `PJSIP/+56912345678@${trunk}-000000bE` });
+  f.turn('outbound', 2, 'user', 'Hola, pedi una llamada', 1);
+  assert.equal(f.read('outbound').transcript.length, 1);
+  for (const [id, channel] of [
+    ['outbound-foreign-trunk', 'PJSIP/+56912345678@other-0001'],
+    ['outbound-lookalike', `PJSIP/+56912345678@${trunk}-0001-0002`],
+    ['outbound-two-at', `PJSIP/5691234567@x@${trunk}-0001`],
+    ['outbound-trunk-lookalike', `PJSIP/+56912345678@${trunk}x-0001`],
+    ['outbound-non-hex', `PJSIP/+56912345678@${trunk}-0001g`],
+    ['outbound-spaces', ` PJSIP/+56912345678@${trunk}-0001`],
+  ]) {
+    f.call(id, { channel });
+    assert.throws(() => f.read(id), { code: 'SOURCE_SCOPE' }, id);
+  }
+});
+
 test('SQLite rechaza alcance incorrecto, ausencia, llamada abierta o sin texto, y epoch invalido', (t) => {
   const f = fixture(t);
   f.call('foreign-tenant', { tenant: 'other-tenant' });
