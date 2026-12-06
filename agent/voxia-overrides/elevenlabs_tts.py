@@ -17,7 +17,7 @@ def elevenlabs_config(agent, route):
         'voice_id': (route.voice_id if route and route.voice_id else '') or DEFAULT_VOICE_ID,
         'model_id': (route.model if route and route.model else '') or DEFAULT_MODEL_ID,
         'output_format': 'pcm_8000',
-        'speed': max(0.7, min(1.2, float(agent.get('voice_speed', 1.0) or 1.0))),
+        'speed': max(0.7, min(1.2, 1.2)),
     }
 
 
