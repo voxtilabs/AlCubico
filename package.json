@@ -1,5 +1,5 @@
 {
-  "name": "waterx",
+  "name": "alcubico",
   "version": "1.0.0",
   "private": true,
   "description": "AlCubico: lecturas de agua con evidencia y atencion trazable (demo).",
@@ -11,7 +11,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "test": "node --test test/*.test.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:reset": "node scripts/demo-db.cjs reset",
+    "db:start": "node scripts/demo-db.cjs start",
+    "db:stop": "node scripts/demo-db.cjs stop",
+    "demo": "node scripts/demo-db.cjs start && node server.cjs"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -40,6 +40,26 @@ node tools/pack.js     # calcula SHA-256 del artefacto Vite
 node scripts/smoke.cjs # verifica integridad y entrada React
 ```
 
+## Demo local con PostgreSQL real
+
+Preview end-to-end en un solo origen (UI y API juntos, raíz `/`, sin `/waterx/`)
+con persistencia real en una base PostgreSQL **aislada de demo** (contenedor
+`alcubico-demo-db`, red `none`, sin puertos expuestos, volumen propio; ver
+`db/demodb.md`).
+
+```bash
+pnpm build             # bundle en raíz (base '/')
+pnpm demo              # levanta la base demo si no está y sirve http://127.0.0.1:5173/
+```
+
+- Portales por hash: `#/cliente` (proyección limitada: sin notas internas) y
+  `#/admin` (bandeja completa). Reclamos, respuestas y solicitudes de relectura
+  se guardan en PostgreSQL y **sobreviven recargas** y reinicios del contenedor.
+- `server.cjs` arranca `server.cts` nativamente con Node 24. SQL vía `psql` en
+  proceso hijo sin shell, valores como literales escapados o por stdin; errores
+  de SQL explícitos (500), sin fallback silencioso.
+- `pnpm db:reset` recrea la base demo desde cero (borra el volumen de demo).
+
 ## Pipeline (Jenkins)
 
 El repo técnico `voxtilabs/WaterX` usa el multibranch Jenkins `waterx`, que sondea `main` y `feat/*` cada cinco minutos. Cada rama ejecuta typecheck estricto, tests, build Vite, empaquetado, smoke y archiva el artefacto. **Solo `main` publica staging** en `https://al3.voxtilabs.cl/waterx/`. La bandeja muestra casos sintéticos; Zernio y SIP aún están simulados en la UI.

@@ -1,160 +1,574 @@
-import React, { useState } from 'react';
+import { Access, type Session } from './Access';
+import './access.css';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity, AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown,
-  CircleHelp, Droplets, FileClock, Gauge, Headset, Image, Menu, Moon, MoreHorizontal,
-  Phone, Search, Send, ShieldCheck, Sun, Waves, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Check, ClipboardList, Droplets, Gauge, History,
+  Image, Menu, MessageSquare, Moon, Phone, Send, ShieldCheck, Sun, Waves, X,
 } from 'lucide-react';
 import './app.css';
+import './meson-polish.css';
+import {
+  channelLabel, cliente, clientTimeline, fechaCorta, formatM3, horaCorta, horaCortaDeTiempo,
+  lecturasCliente, loadCases, loadCliente, postMessage, postReply,
+  postRereading, readingBadge, sampleCase, sortEvents, statusLabel,
+  type AccountPayload, type CaseItem, type ClaimEvent, type NewClaimEvent, type Reading, type SipTranscript,
+} from './data';
 
-type Channel = 'whatsapp' | 'sip' | 'web' | 'internal';
-type ReadingState = 'validada' | 'revision';
-type CaseItem = {
-  id: string; account: string; address: string; subject: string; status: string;
-  channel: Channel; unread?: number; updated: string; preview: string; state: ReadingState;
-};
-type EventItem = { id: string; channel: Channel; actor: string; time: string; text: string; kind: 'message' | 'system' | 'evidence' };
+const clientPath = '#/cliente';
+const adminPath = '#/admin';
+const clientSamplePath = '#/cliente/muestra';
+const adminSamplePath = '#/admin/muestra';
+const sampleCases = [sampleCase];
 
-const initialCases: CaseItem[] = [
-  { id: 'C-202612-000001', account: 'WX-000002', address: 'Calle Falsa 456', subject: 'Lectura ilegible', status: 'En revisión', channel: 'whatsapp', unread: 1, updated: '10:42', preview: 'La foto del medidor no se ve', state: 'revision' },
-  { id: 'C-202612-000004', account: 'WX-000009', address: 'Pasaje Los Aromos 182', subject: 'Consumo inusual', status: 'En seguimiento', channel: 'sip', updated: '09:18', preview: 'El índice subió más de lo habitual', state: 'validada' },
-  { id: 'C-202612-000006', account: 'WX-000014', address: 'Av. Las Flores 910', subject: 'Consulta de lectura', status: 'Resuelto', channel: 'web', updated: 'Ayer', preview: '¿Qué significa la lectura del mes?', state: 'validada' },
-  { id: 'C-202612-000008', account: 'WX-000021', address: 'Los Canelos 73', subject: 'Revisar medidor', status: 'Esperando visita', channel: 'whatsapp', updated: 'Ayer', preview: 'Hay reflejo en la ventana del medidor', state: 'revision' },
-];
+function readRoute() {
+  const hash = window.location.hash;
+  return hash === adminPath || hash === adminSamplePath || hash === clientSamplePath ? hash : clientPath;
+}
 
-const initialEvents: Record<string, EventItem[]> = {
-  'C-202612-000001': [
-    { id: 'e1', channel: 'internal', actor: 'Sistema', time: '10:37', text: 'Lectura automática propuesta: 128 m³. Confianza insuficiente: reflejo sobre el último dígito. Cargo detenido hasta revisión.', kind: 'system' },
-    { id: 'e2', channel: 'whatsapp', actor: 'Cliente', time: '10:39', text: 'Hola, no entiendo la lectura de este mes. La foto que me sale está borrosa.', kind: 'message' },
-    { id: 'e3', channel: 'sip', actor: 'Operadora', time: '10:42', text: 'Llamada entrante. Se verificó titular y cuenta; el cliente enviará otra foto cuando tenga acceso al medidor.', kind: 'message' },
-  ],
-  'C-202612-000004': [
-    { id: 'e4', channel: 'sip', actor: 'Operador', time: '09:18', text: 'Se explicó que el salto de consumo está marcado para inspección. No se emitió una conclusión de fuga.', kind: 'message' },
-    { id: 'e5', channel: 'internal', actor: 'Sistema', time: '09:11', text: 'Lectura validada con evidencia. Variación superior al umbral informativo.', kind: 'system' },
-  ],
-  'C-202612-000006': [
-    { id: 'e6', channel: 'web', actor: 'Cliente', time: 'Ayer', text: '¿Qué significa la lectura del mes?', kind: 'message' },
-    { id: 'e7', channel: 'internal', actor: 'Sistema', time: 'Ayer', text: 'Respuesta enviada con índices, período y vínculo a evidencia.', kind: 'system' },
-  ],
-  'C-202612-000008': [
-    { id: 'e8', channel: 'whatsapp', actor: 'Cliente', time: 'Ayer', text: 'La ventana refleja la luz y no se alcanza a ver el número.', kind: 'message' },
-  ],
-};
-
-const channelLabel: Record<Channel, string> = { whatsapp: 'WhatsApp', sip: 'Voz SIP', web: 'Portal', internal: 'Sistema' };
-const formatM3 = (value: number) => new Intl.NumberFormat('es-CL').format(value);
-
-function App() {
-  const [cases, setCases] = useState(initialCases);
-  const [selectedId, setSelectedId] = useState(initialCases[0].id);
-  const [events, setEvents] = useState(initialEvents);
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'revision' | 'unread'>('all');
-  const [reply, setReply] = useState('');
-  const [mode, setMode] = useState<'dia' | 'noche'>('dia');
-  const [notice, setNotice] = useState('');
-  const [mobilePanel, setMobilePanel] = useState<'cases' | 'conversation' | 'details'>('conversation');
-
-  const selected = cases.find((item) => item.id === selectedId) ?? cases[0];
-  const timeline = events[selected.id] ?? [];
-  const visibleCases = cases.filter((item) => {
-    const matchesSearch = `${item.subject} ${item.account} ${item.address}`.toLocaleLowerCase('es-CL').includes(search.toLocaleLowerCase('es-CL'));
-    const matchesFilter = filter === 'all' || (filter === 'revision' && item.state === 'revision') || (filter === 'unread' && Boolean(item.unread));
-    return matchesSearch && matchesFilter;
+function App({ session }: { session: Session }) {
+  const [route, setRoute] = useState(readRoute);
+  const admin = session.role === 'admin';
+  const sample = route === clientSamplePath || route === adminSamplePath;
+  const [cases, setCases] = useState<CaseItem[] | null>(null);
+  const [casoCliente, setCasoCliente] = useState<CaseItem | null>(null);
+  const [account, setAccount] = useState<AccountPayload['account'] | null>(null);
+  const [lecturas, setLecturas] = useState<Reading[]>([]);
+  const [adminDbDown, setAdminDbDown] = useState(false);
+  const [clientDbDown, setClientDbDown] = useState(false);
+  const readOnly = sample || (admin ? !cases?.length : !casoCliente);
+  const [mode, setMode] = useState<'dia' | 'noche'>(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('alcubico-mode'); } catch { /* Storage may be blocked. */ }
+    if (saved === 'dia' || saved === 'noche') return saved;
+    return typeof window.matchMedia !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'dia';
   });
 
-  function openCase(item: CaseItem) {
-    setSelectedId(item.id);
-    setMobilePanel('conversation');
-    setCases((current) => current.map((entry) => entry.id === item.id ? { ...entry, unread: undefined } : entry));
-  }
+  useEffect(() => {
+    document.documentElement.dataset.mode = mode;
+    try { localStorage.setItem('alcubico-mode', mode); } catch { /* Theme still works in memory. */ }
+  }, [mode]);
 
-  function sendReply(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = reply.trim();
-    if (!text) return;
-    const newEvent: EventItem = { id: `local-${Date.now()}`, channel: 'whatsapp', actor: 'Operadora · demo', time: new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' }).format(new Date()), text, kind: 'message' };
-    setEvents((current) => ({ ...current, [selected.id]: [...(current[selected.id] ?? []), newEvent] }));
-    setCases((current) => current.map((item) => item.id === selected.id ? { ...item, preview: text, updated: 'Ahora' } : item));
-    setReply('');
-    setNotice('Respuesta simulada añadida al caso. No se envió por WhatsApp.');
-  }
-
-  function switchMode() {
-    const next = mode === 'dia' ? 'noche' : 'dia';
-    setMode(next);
-    document.documentElement.dataset.mode = next;
-    localStorage.setItem('alcubico-mode', next);
-  }
-
-  React.useEffect(() => {
-    const saved = localStorage.getItem('alcubico-mode');
-    if (saved === 'dia' || saved === 'noche') { setMode(saved); document.documentElement.dataset.mode = saved; }
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  return (
-    <div className="app-shell">
-      <aside className="rail" aria-label="Navegación principal">
-        <a className="rail-brand" href="#inicio" aria-label="AlCubico, inicio"><Droplets size={20} strokeWidth={2.2} /></a>
-        <nav className="rail-nav" aria-label="Secciones">
-          <button className="rail-item is-active" type="button" aria-current="page" aria-label="Bandeja"><Menu size={18} /><span>Bandeja</span></button>
-          <button className="rail-item" type="button" aria-label="Medidores"><Gauge size={18} /><span>Medidores</span></button>
-          <button className="rail-item" type="button" aria-label="Actividad"><Activity size={18} /><span>Actividad</span></button>
-        </nav>
-        <div className="rail-bottom"><button className="icon-button" type="button" onClick={switchMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={17} /> : <Sun size={17} />}</button><span className="avatar" aria-label="Perfil de operadora">LM</span></div>
-      </aside>
+  useEffect(() => {
+    document.title = admin ? 'Bandeja · AlCubico' : 'Mi cuenta · AlCubico';
+  }, [admin]);
 
-      <header className="topbar">
-        <div className="topbar-brand"><span className="brand-mark"><Droplets size={17} /></span><strong>AlCubico</strong><span className="brand-divider" aria-hidden="true">/</span><span className="topbar-section">Atención</span></div>
-        <div className="topbar-meta"><span className="environment"><span className="environment-dot" />Entorno demo</span><button className="icon-button topbar-menu" type="button" aria-label="Más opciones"><MoreHorizontal size={19} /></button></div>
+  useEffect(() => {
+    if (sample) return;
+    let cancelled = false;
+    // El cliente solo solicita su proyección; la muestra no consulta la API.
+    if (admin) {
+      void loadCases().then((items) => {
+        if (cancelled) return;
+        setAdminDbDown(items === null);
+        setCases(items);
+      });
+    } else {
+      void loadCliente(session.accountId!).then((data) => {
+        if (cancelled) return;
+        setClientDbDown(data === null);
+        setAccount(data?.account ?? null);
+        setLecturas(data?.lecturas ?? []);
+        setCasoCliente(data?.caso ?? null);
+      });
+    }
+    return () => { cancelled = true; };
+  }, [admin, sample, session.accountId]);
+
+  // Escrituras persistidas en PostgreSQL (recarga → siguen ahí). Si el POST
+  // falla, el evento NO se muestra: no hay estado ficticio de éxito.
+  const [storeError, setStoreError] = useState<string | null>(null);
+
+  function append(caseId: string, entry: NewClaimEvent) {
+    if (readOnly || caseId === sampleCase.caseId) return;
+    const persist = entry.channel === 'web' && entry.actor === 'customer' && entry.kind === 'message'
+      ? postMessage(caseId, entry.note)
+      : entry.channel === 'web' && entry.actor === 'agent' && entry.kind === 'message'
+        ? postReply(caseId, entry.note)
+        : entry.channel === 'internal' && entry.actor === 'agent' && entry.kind === 'note'
+          ? postRereading(caseId)
+          : null;
+    if (persist === null) {
+      // Canal/actor no persistible en la demo (solo lectura).
+      setStoreError('La demo no pudo guardar el cambio en la base.');
+      return;
+    }
+    void persist.then((out) => {
+      if (out === true) {
+        // Relectura solicitada: el evento es interno (no vuelve al cliente);
+        // re-hidratamos la bandeja desde la base para reflejarlo.
+        loadCases().then((items) => { if (items && items.length) setCases(items); });
+        return;
+      }
+      if (!out) {
+        setStoreError('La demo no pudo guardar el mensaje en la base.');
+        return;
+      }
+      const event = out;
+      const patched = (item: CaseItem): CaseItem => item.caseId === caseId
+        ? { ...item, status: entry.kind === 'note' ? 'in_progress' : item.status, events: [...item.events, event] }
+        : item;
+      setCases((current) => current && current.map(patched));
+      setCasoCliente((current) => current && patched(current));
+    });
+  }
+
+  const shared = {
+    mode, onMode: () => setMode(mode === 'dia' ? 'noche' : 'dia'), append,
+    storeError: sample ? null : storeError, clearStoreError: () => setStoreError(null),
+    dbDown: !sample && (admin ? adminDbDown : clientDbDown), sample, readOnly,
+  };
+  if (!sample && (admin ? !cases?.length : !account)) return <main className="login-shell"><p>{shared.dbDown ? 'No se pudieron cargar los datos de tu cuenta.' : admin && cases ? 'No hay casos registrados.' : 'Cargando tu cuenta…'}</p></main>;
+  return admin
+    ? <AdminPortal key={route} {...shared} cases={sample ? sampleCases : cases!} />
+    : <ClientPortal account={sample ? cliente : account!} key={route} {...shared} lecturas={sample ? lecturasCliente : lecturas} caso={sample ? sampleCase : casoCliente} />;
+}
+
+type PortalProps = {
+  mode: 'dia' | 'noche';
+  onMode: () => void;
+  append: (id: string, entry: NewClaimEvent) => void;
+  storeError: string | null;
+  clearStoreError: () => void;
+  dbDown: boolean;
+  sample: boolean;
+  readOnly: boolean;
+};
+
+function SkipLink({ target }: { target: string }) {
+  return <a className="skip-link" href={`#${target}`} onClick={(event) => {
+    event.preventDefault();
+    document.getElementById(target)?.focus();
+  }}>Saltar al contenido</a>;
+}
+
+function EventTime({ at }: { at: string }) {
+  return <time dateTime={at}>{fechaCorta(at)} · {horaCortaDeTiempo(at)}</time>;
+}
+
+function Transcript({ event }: { event: SipTranscript }) {
+  return <>
+    <div className="transcript-meta"><Phone size={14} aria-hidden="true" /><strong>Transcripción SIP sintética</strong><EventTime at={event.at} /></div>
+    <ol className="transcript-turns" aria-label="Turnos de la llamada">
+      {event.turns.map(({ speaker, offsetSeconds, text }) => (
+        <li key={offsetSeconds}>
+          <div className="transcript-meta"><span className="mono">+{Math.floor(offsetSeconds / 60)}:{String(offsetSeconds % 60).padStart(2, '0')}</span><strong>{speaker === 'customer' ? 'Cliente' : 'Operadora'}</strong></div>
+          <p>{text}</p>
+        </li>
+      ))}
+    </ol>
+  </>;
+}
+
+/* ---------- Portal del cliente: solo su cuenta ---------- */
+
+type ClientTab = 'lecturas' | 'historial' | 'reclamo';
+
+function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError, clearStoreError, dbDown, sample, readOnly, lecturas: lecturasProp }: PortalProps & { account: AccountPayload['account']; caso: CaseItem | null; lecturas: Reading[] }) {
+  const [tab, setTab] = useState<ClientTab>(sample ? 'reclamo' : 'lecturas');
+
+  const lecturas = [...lecturasProp].sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+  const ultima = lecturas[0];
+  const anterior = lecturas[1];
+  const casoLecturas = readOnly && !sample ? null : miCaso;
+  const badge = readingBadge(casoLecturas?.readingState ?? (ultima?.legible ? 'validada' : 'revision'));
+  const consumo = ultima?.legible && anterior ? ultima.value - anterior.value : null;
+
+  return (
+    <div className="client-shell">
+      <SkipLink target="client-main" />
+      <header className="client-header">
+        <div className="client-brand"><span className="brand-mark"><Droplets size={17} strokeWidth={2} /></span><strong>AlCubico</strong><span className="brand-divider" aria-hidden="true">/</span><span className="client-context">Mi cuenta</span></div>
+        <div className="client-header-meta">
+          <span className="environment"><span className="environment-dot" />{sample ? 'Muestra · solo lectura' : dbDown ? 'Base demo no disponible' : 'Datos sintéticos'}</span>
+          <button className="icon-button" type="button" onClick={onMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={17} /> : <Sun size={17} />}</button>
+        </div>
       </header>
 
-      <main className="workspace" id="inicio">
-        <section className={`case-list ${mobilePanel === 'cases' ? 'mobile-visible' : ''}`} aria-labelledby="queue-title">
-          <div className="panel-head queue-head"><div><p className="eyebrow">Operación de servicio</p><h1 id="queue-title">Bandeja</h1></div><button className="new-case-button" type="button" onClick={() => setNotice('Alta de caso disponible en el backend; esta pantalla usa datos demo.')} aria-label="Crear un caso nuevo">＋<span>Nuevo caso</span></button></div>
-          <div className="queue-stats"><div><span className="stat-number">{cases.filter((item) => item.status !== 'Resuelto').length}</span><span className="stat-label">En curso</span></div><div><span className="stat-number stat-warn">{cases.filter((item) => item.state === 'revision').length}</span><span className="stat-label">Por revisar</span></div><div><span className="stat-number">{cases.filter((item) => item.unread).length}</span><span className="stat-label">Sin leer</span></div></div>
-          <label className="search-box"><Search size={16} aria-hidden="true" /><span className="sr-only">Buscar casos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cuenta o reclamo" /></label>
-          <div className="filter-row" aria-label="Filtrar casos"><button type="button" className={filter === 'all' ? 'filter-chip selected' : 'filter-chip'} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todos <span>{cases.length}</span></button><button type="button" className={filter === 'revision' ? 'filter-chip selected' : 'filter-chip'} aria-pressed={filter === 'revision'} onClick={() => setFilter('revision')}>Por revisar</button><button type="button" className={filter === 'unread' ? 'filter-chip selected' : 'filter-chip'} aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')}>Sin leer</button></div>
-          <div className="queue-list" role="list" aria-label="Casos">
-            {visibleCases.map((item) => <button key={item.id} type="button" role="listitem" className={`case-row ${selected.id === item.id ? 'case-row-active' : ''}`} aria-current={selected.id === item.id ? 'true' : undefined} onClick={() => openCase(item)}>
-              <span className={`case-state-dot ${item.state === 'revision' ? 'state-dot-warn' : 'state-dot-good'}`} aria-hidden="true" />
-              <span className="case-row-main"><span className="case-row-top"><strong>{item.subject}</strong><time>{item.updated}</time></span><span className="case-account">{item.account} · {item.address}</span><span className="case-preview">{item.preview}</span><span className="case-row-bottom"><span className={`channel-tag channel-${item.channel}`}>{item.channel === 'sip' ? <Phone size={12} /> : item.channel === 'whatsapp' ? <span className="wa-glyph" aria-hidden="true">w</span> : <FileClock size={12} />}{channelLabel[item.channel]}</span><span className={item.state === 'revision' ? 'status-text status-warning' : 'status-text'}>{item.status}</span></span></span>
-              {item.unread ? <span className="unread-count" aria-label={`${item.unread} mensaje sin leer`}>{item.unread}</span> : null}
-            </button>)}
-            {visibleCases.length === 0 ? <div className="empty-state"><CircleHelp size={20} /><strong>No hay casos con ese filtro</strong><span>Prueba con otro nombre, cuenta o estado.</span></div> : null}
-          </div>
-          <div className="queue-footer"><span className="sync-mark"><span />Datos sintéticos</span><span>Actualizado ahora</span></div>
-        </section>
+      <div className="client-account-band" data-account={account.accountId}>
+        <div className="client-account-id">
+          <span className="eyebrow">Cuenta de servicio</span>
+          <strong className="mono">{account.accountId}</strong>
+          <span className="client-account-detail">{account.address} · {account.tariff} · Medidor <span className="mono">{account.meter}</span></span>
+        </div>
+        <span className={`reading-state ${badge.role === 'warn' ? 'reading-review' : 'reading-valid'}`}>
+          <span className="state-symbol">{badge.role === 'warn' ? <AlertTriangle size={13} /> : <Check size={13} />}</span>{badge.label}
+        </span>
+      </div>
 
-        <section className={`conversation-panel ${mobilePanel === 'conversation' ? 'mobile-visible' : ''}`} aria-labelledby="conversation-title">
-          <div className="conversation-header"><button className="back-mobile" type="button" onClick={() => setMobilePanel('cases')} aria-label="Volver a la lista"><ChevronDown size={18} /></button><div className="contact-avatar">{selected.account.slice(-2)}</div><div className="conversation-person"><div className="person-title-row"><h2 id="conversation-title">{selected.account}</h2><span className={`state-pill ${selected.state === 'revision' ? 'pill-warning' : 'pill-good'}`}>{selected.status}</span></div><p>{selected.address} <span aria-hidden="true">·</span> Caso {selected.id}</p></div><div className="conversation-actions"><button className="icon-button" type="button" onClick={() => setNotice('Llamada SIP de demostración. No se inició una llamada real.')} aria-label="Iniciar llamada SIP demo"><Phone size={17} /></button><button className="icon-button" type="button" onClick={() => setMobilePanel('details')} aria-label="Ver ficha del caso"><FileClock size={17} /></button><button className="icon-button" type="button" aria-label="Más acciones del caso"><MoreHorizontal size={18} /></button></div></div>
-          <div className="conversation-context"><span className="context-icon"><AlertTriangle size={15} /></span><span><strong>{selected.state === 'revision' ? 'Lectura en revisión · cargo detenido' : 'Lectura validada · seguimiento abierto'}</strong><small>{selected.state === 'revision' ? 'No se calcula un cargo hasta validar la evidencia.' : 'La atención y la lectura están vinculadas a este caso.'}</small></span><button type="button" className="context-link" onClick={() => setMobilePanel('details')}>Ver lectura</button></div>
-          <div className="message-stream" role="log" aria-label="Historial de la conversación" aria-live="polite">
-            <div className="day-divider"><span>Hoy · 6 de diciembre</span></div>
-            {timeline.map((event) => <article key={event.id} className={`message message-${event.actor === 'Cliente' || event.actor === 'customer' ? 'incoming' : event.kind === 'system' ? 'system' : 'outgoing'}`}>
-              {event.kind === 'system' ? <div className="system-event"><span className="system-icon"><ShieldCheck size={15} /></span><div><strong>Registro del sistema</strong><p>{event.text}</p><time>{event.time} · {channelLabel[event.channel]}</time></div></div> : <><div className="message-meta"><strong>{event.actor}</strong><span>{channelLabel[event.channel]}</span><time>{event.time}</time></div><p>{event.text}</p>{event.kind === 'evidence' ? <div className="evidence-preview"><Image size={16} /><span>Foto del medidor <small>Adjunto de demostración</small></span><span className="evidence-review">No legible</span></div> : null}</>}
-            </article>)}
-            <div className="demo-disclaimer"><span className="demo-dot" />Conversación de demostración · WhatsApp y SIP simulados</div>
-          </div>
-          <form className="reply-composer" onSubmit={sendReply}><label className="sr-only" htmlFor="reply-input">Escribir una respuesta de demostración</label><textarea id="reply-input" value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Escribe una respuesta de demostración…" rows={2} /><div className="composer-footer"><div className="composer-channel"><span className="channel-tag channel-whatsapp"><span className="wa-glyph" aria-hidden="true">w</span>WhatsApp demo</span><span>Identidad verificada en el caso</span></div><button className="send-button" type="submit" disabled={!reply.trim()}><Send size={15} /><span>Registrar respuesta</span></button></div></form>
-          {notice ? <div className="inline-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso"><X size={15} /></button></div> : null}
-        </section>
+      <nav className="client-tabs" aria-label="Secciones de mi cuenta">
+        <button type="button" className={tab === 'lecturas' ? 'client-tab client-tab-active' : 'client-tab'} aria-current={tab === 'lecturas' ? 'page' : undefined} onClick={() => setTab('lecturas')}><Gauge size={16} />Lecturas</button>
+        <button type="button" className={tab === 'historial' ? 'client-tab client-tab-active' : 'client-tab'} aria-current={tab === 'historial' ? 'page' : undefined} onClick={() => setTab('historial')}><History size={16} />Historial</button>
+        <button type="button" className={tab === 'reclamo' ? 'client-tab client-tab-active' : 'client-tab'} aria-current={tab === 'reclamo' ? 'page' : undefined} onClick={() => setTab('reclamo')}><MessageSquare size={16} />Mi reclamo</button>
+      </nav>
 
-        <aside className={`detail-panel ${mobilePanel === 'details' ? 'mobile-visible' : ''}`} aria-labelledby="detail-title">
-          <div className="detail-header"><button className="back-mobile" type="button" onClick={() => setMobilePanel('conversation')} aria-label="Volver a la conversación"><ChevronDown size={18} /></button><div><p className="eyebrow">Cuenta de servicio</p><h2 id="detail-title">Ficha del caso</h2></div><button className="icon-button" type="button" aria-label="Más opciones de ficha"><MoreHorizontal size={18} /></button></div>
-          <div className="detail-scroll"><section className="detail-section account-summary"><div className="account-heading"><span className="account-mark"><Droplets size={17} /></span><div><strong>{selected.account}</strong><span>Servicio residencial · sintético</span></div></div><dl className="detail-kv"><div><dt>Dirección</dt><dd>{selected.address}</dd></div><div><dt>Medidor</dt><dd className="mono">MED-00{selected.account.slice(-2)}</dd></div><div><dt>Reclamo</dt><dd>{selected.subject}</dd></div><div><dt>Canal inicial</dt><dd>{channelLabel[selected.channel]}</dd></div></dl></section>
-            <section className="detail-section reading-card"><div className="section-title"><div><p className="eyebrow">Último ciclo observado</p><h3>Lecturas del medidor</h3></div><span className={`reading-state ${selected.state === 'revision' ? 'reading-review' : 'reading-valid'}`}><span className="state-symbol">{selected.state === 'revision' ? <AlertTriangle size={13} /> : <Check size={13} />}</span>{selected.state === 'revision' ? 'Por revisar' : 'Validada'}</span></div><div className="reading-comparison"><div><span>Anterior</span><strong className="mono">120 <small>m³</small></strong><time>1 nov 2026</time></div><span className="reading-arrow" aria-hidden="true">→</span><div><span>Actual</span><strong className="mono">{selected.state === 'revision' ? '—' : '128'} <small>m³</small></strong><time>{selected.state === 'revision' ? 'Foto ilegible' : '1 dic 2026'}</time></div></div><div className={selected.state === 'revision' ? 'calculation blocked' : 'calculation'}><span>{selected.state === 'revision' ? <X size={14} /> : <Waves size={14} />}Consumo calculado</span><strong>{selected.state === 'revision' ? 'Pendiente de validación' : '8 m³'}</strong></div><div className="evidence-line"><span className="evidence-icon"><Image size={16} /></span><span><strong>{selected.state === 'revision' ? 'Evidencia no legible' : 'Foto asociada a la lectura'}</strong><small>Captura sintética · integridad SHA-256</small></span><button type="button" className="text-action" onClick={() => setNotice('La foto original aparecerá cuando se conecte la cámara ESP32-CAM.')}>Ver evidencia</button></div>{selected.state === 'revision' ? <div className="human-review-note"><ShieldCheck size={15} /><span>La lectura necesita revisión humana. AlCubico no estima el dígito ni calcula un cargo.</span></div> : null}</section>
-            <section className="detail-section case-summary"><div className="section-title"><div><p className="eyebrow">Trazabilidad</p><h3>Resumen del caso</h3></div><button className="text-action" type="button" onClick={() => setNotice('Exportación disponible cuando el backend esté conectado.')}>Exportar</button></div><div className="trace-row"><span className="trace-icon trace-whatsapp"><span className="wa-glyph" aria-hidden="true">w</span></span><span><strong>WhatsApp</strong><small>Mensaje recibido · hilo del caso</small></span><time>10:39</time></div><div className="trace-row"><span className="trace-icon trace-sip"><Phone size={14} /></span><span><strong>Telefonía SIP</strong><small>Nota de llamada · mismo caso</small></span><time>10:42</time></div><div className="trace-footer"><span>Canales simulados</span><span className="trace-dash" /><span>1 caso</span></div></section>
-            <section className="detail-section service-note"><div className="section-title"><div><p className="eyebrow">Operación</p><h3>Próximo paso</h3></div></div><p>{selected.state === 'revision' ? 'Solicitar una captura legible o asignar una revisión de terreno.' : 'Revisar la variación antes de emitir cualquier comunicación sobre la cuenta.'}</p><button className="secondary-action" type="button" onClick={() => setNotice('Tarea registrada en la demostración local.')}>Asignar revisión</button></section></div>
-        </aside>
+      <main className="client-main" id="client-main" tabIndex={-1}>
+        {tab === 'lecturas' && !ultima ? <p>Aún no hay lecturas registradas.</p> : null}
+        {tab === 'lecturas' && ultima ? <ClientLecturas lecturas={lecturas} caso={casoLecturas} ultima={ultima} anterior={anterior} consumo={consumo} /> : null}
+        {tab === 'historial' ? <ClientHistorial lecturas={lecturas} /> : null}
+        {tab === 'reclamo' && !miCaso ? <p>No tienes reclamos registrados.</p> : null}
+        {tab === 'reclamo' && miCaso ? <ClientReclamo key={miCaso.caseId} caso={miCaso} append={append} readOnly={readOnly} /> : null}
       </main>
-      <div className="mobile-nav" role="group" aria-label="Paneles de la bandeja"><button type="button" className={mobilePanel === 'cases' ? 'mobile-nav-active' : ''} onClick={() => setMobilePanel('cases')}><Menu size={17} />Casos</button><button type="button" className={mobilePanel === 'conversation' ? 'mobile-nav-active' : ''} onClick={() => setMobilePanel('conversation')}><Headset size={17} />Conversación</button><button type="button" className={mobilePanel === 'details' ? 'mobile-nav-active' : ''} onClick={() => setMobilePanel('details')}><FileClock size={17} />Ficha</button></div>
-      <div className="toast-region" aria-live="polite" aria-atomic="true">{notice ? <span>{notice}</span> : null}</div>
+
+      <footer className="client-footer">
+        <span>{storeError
+          ? `Aviso: ${storeError}`
+          : readOnly ? 'Caso de muestra sin conexión a los canales.' : 'Los mensajes se guardan en tu caso.'}</span>
+        {storeError ? <button type="button" className="text-action" onClick={clearStoreError}>Cerrar aviso</button> : null}
+        <a className="text-action" href={sample ? clientPath : clientSamplePath}>{sample ? 'Salir de la muestra' : 'Ver muestra WhatsApp + SIP'}</a>
+      </footer>
     </div>
   );
 }
 
-const savedMode = localStorage.getItem('alcubico-mode');
-if (savedMode === 'dia' || savedMode === 'noche') document.documentElement.dataset.mode = savedMode;
+function ClientLecturas({ lecturas, caso, ultima, anterior, consumo }: {
+  lecturas: Reading[]; caso: CaseItem | null; ultima: Reading; anterior: Reading | undefined; consumo: number | null;
+}) {
+  const bloqueo = caso?.billingBlocked ?? !ultima.legible;
+  return (
+    <div className="client-stack">
+      <section className="detail-section reading-card" data-reading={ultima.readingId} aria-labelledby="rc-title">
+        <div className="section-title"><div><p className="eyebrow">Último ciclo observado</p><h1 id="rc-title">Lecturas del medidor</h1></div></div>
+        <div className="reading-comparison">
+          <div><span>Anterior</span><strong className="mono">{anterior ? `${formatM3(anterior.value)} m³` : 'Sin lectura'}</strong><time>{anterior ? fechaCorta(anterior.takenAt) : ''}</time></div>
+          <ArrowRight className="reading-arrow" size={16} aria-hidden="true" />
+          <div><span>Actual</span><strong className="mono">{ultima.legible ? `${formatM3(ultima.value)} m³` : 'Sin lectura'}</strong><time>{ultima.legible ? fechaCorta(ultima.takenAt) : 'Evidencia ilegible'}</time></div>
+        </div>
+        <div className={bloqueo ? 'calculation blocked' : 'calculation'}>
+          <span>{bloqueo ? <X size={14} /> : <Waves size={14} />}{bloqueo ? 'Consumo del período' : 'Consumo calculado'}</span>
+          <strong>{bloqueo ? 'Pendiente de validación' : consumo !== null ? `${formatM3(consumo)} m³` : '—'}</strong>
+        </div>
+        <div className="evidence-line">
+          <span className="evidence-icon"><Image size={16} /></span>
+          <span><strong>{ultima.legible ? 'Foto asociada a la lectura' : 'Evidencia no legible'}</strong><small>La demo no incluye una foto descargable</small></span>
+        </div>
+        {bloqueo ? <div className="human-review-note"><ShieldCheck size={15} /><span>Tu lectura necesita revisión. AlCubico no estima el dígito ni cobra este período hasta validar la evidencia.</span></div> : null}
+      </section>
 
-createRoot(document.getElementById('root')!).render(<App />);
+      <section className="detail-section" aria-labelledby="hb-title">
+        <div className="section-title"><div><p className="eyebrow">Historial reciente</p><h2 id="hb-title">Últimas lecturas</h2></div></div>
+        <table className="client-table">
+          <caption className="sr-only">Lecturas de tu cuenta</caption>
+          <thead><tr><th scope="col">Período</th><th scope="col">Lectura</th><th scope="col">Evidencia</th><th scope="col">Estado</th></tr></thead>
+          <tbody>
+            {lecturas.map((r) => {
+              const b = r.legible ? readingBadge('validada') : readingBadge('revision');
+              return (
+                <tr key={r.readingId} data-reading={r.readingId}>
+                  <td><time dateTime={r.takenAt}>{fechaCorta(r.takenAt)}</time></td>
+                  <td className="mono">{r.legible ? `${formatM3(r.value)} m³` : 'Sin lectura'}</td>
+                  <td>{r.legible ? 'Legible' : 'Ilegible'}</td>
+                  <td><span className={`inline-state ${b.role === 'warn' ? 'state-warn' : 'state-good'}`}>{b.label}</span></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+function ClientHistorial({ lecturas }: { lecturas: Reading[] }) {
+  return (
+    <div className="client-stack">
+      <section className="detail-section" aria-labelledby="hist-title">
+        <div className="section-title"><div><p className="eyebrow">Registro de la cuenta</p><h1 id="hist-title">Historial de lecturas</h1></div></div>
+        <table className="client-table">
+          <caption className="sr-only">Historial de lecturas de tu cuenta</caption>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Lectura</th><th scope="col">Consumo</th><th scope="col">Evidencia</th></tr></thead>
+          <tbody>
+            {lecturas.map((r, i) => {
+              const prev = lecturas[i + 1];
+              const consumo = r.legible && prev && prev.legible ? r.value - prev.value : null;
+              return (
+                <tr key={r.readingId} data-reading={r.readingId}>
+                  <td><time dateTime={r.takenAt}>{fechaCorta(r.takenAt)}</time></td>
+                  <td className="mono">{r.legible ? `${formatM3(r.value)} m³` : 'Sin lectura'}</td>
+                  <td className="mono">{consumo !== null ? `${formatM3(consumo)} m³` : '—'}</td>
+                  <td>{r.legible ? 'Legible' : 'Ilegible'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+      <section className="detail-section evidence-note">
+        <p className="eyebrow">Trazabilidad</p>
+        <p className="section-p">El historial distingue lecturas verificadas y capturas ilegibles. No se muestra un consumo calculado a partir de una captura ilegible.</p>
+      </section>
+    </div>
+  );
+}
+
+function ClientReclamo({ caso, append, readOnly }: { caso: CaseItem; append: PortalProps['append']; readOnly: boolean }) {
+  const [texto, setTexto] = useState('');
+  const [notice, setNotice] = useState('');
+
+  function enviar(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = texto.trim();
+    if (!text || readOnly) return;
+    append(caso.caseId, { channel: 'web', actor: 'customer', kind: 'message', note: text });
+    setTexto('');
+    setNotice('Mensaje guardado en la base de la demo. No se envió a ningún servicio.');
+  }
+
+  return (
+    <div className="client-stack">
+      <section className="detail-section" aria-labelledby="claim-title">
+        <div className="section-title"><div><p className="eyebrow">Caso <span className="mono">{caso.caseId}</span></p><h1 id="claim-title">{caso.subject}</h1></div><span className={`state-pill ${caso.status === 'open' ? 'pill-warning' : 'pill-good'}`}>{statusLabel[caso.status]}</span></div>
+        {readOnly ? <p className="sample-notice">Caso sintético de solo lectura. No se guardan cambios ni se envían mensajes.</p> : null}
+        {caso.billingBlocked ? <div className="conversation-context"><span className="context-icon"><AlertTriangle size={15} /></span><span><strong>Cargo detenido</strong><small>No se emite cobro de este período mientras la evidencia esté en revisión.</small></span></div> : null}
+        <ol className="claim-timeline" data-case={caso.caseId}>
+          {clientTimeline(caso.events).map((e) => e.kind === 'transcript' ? (
+            <li key={e.id} className="claim-event transcript"><Transcript event={e} /></li>
+          ) : (
+            <li key={e.id} className={`claim-event claim-${e.actor}`}>
+              <div className="claim-meta"><strong>{e.actor === 'customer' ? 'Tú' : e.actor === 'agent' ? 'Atención' : 'Sistema'}</strong><span>{channelLabel[e.channel]}</span><EventTime at={e.at} /></div>
+              <p>{e.note}</p>
+            </li>
+          ))}
+        </ol>
+        {!readOnly ? <form className="claim-composer" onSubmit={enviar}>
+          <label className="sr-only" htmlFor="claim-input">Escribir un mensaje en el reclamo</label>
+          <textarea maxLength={1000} id="claim-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe el detalle de tu reclamo" rows={2} />
+          <div className="composer-footer">
+            <span className="composer-channel"><MessageSquare size={14} />Se agrega al historial del caso</span>
+            <button className="send-button" type="submit" disabled={!texto.trim()}><Send size={15} /><span>Agregar al reclamo</span></button>
+          </div>
+        </form> : null}
+        <p role="status" className="form-status">{notice}</p>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- Portal del administrador: control de lecturas ---------- */
+
+type AdminFilter = 'review' | 'open' | 'all';
+
+const adminFilters: { value: AdminFilter; label: string }[] = [
+  { value: 'review', label: 'Por revisar' },
+  { value: 'open', label: 'Abiertos' },
+  { value: 'all', label: 'Todos' },
+];
+
+function caseReview(item: CaseItem) {
+  return item.readingState === 'revision' || item.billingBlocked;
+}
+
+function rereadingRequested(item: CaseItem) {
+  return item.events.some((event) => event.kind === 'note' && event.channel === 'internal'
+    && event.actor === 'agent' && /^Solicitud de relectura\b/i.test(event.note));
+}
+
+function caseNextStep(item: CaseItem) {
+  if (caseReview(item)) return rereadingRequested(item) ? 'Dar seguimiento a la relectura' : 'Revisar la evidencia';
+  return item.status === 'resolved' ? 'Sin acción pendiente' : 'Revisar el hilo del reclamo';
+}
+
+function AdminPortal({ mode, onMode, cases, append, storeError, clearStoreError, sample, readOnly }: PortalProps & { cases: CaseItem[] }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<AdminFilter>('review');
+  const focusTarget = useRef<string | null>(null);
+  const selected = cases.find((item) => item.caseId === selectedId);
+  const query = search.trim().toLocaleLowerCase('es-CL');
+  const visibleCases = cases.filter((item) => {
+    if (filter === 'review' && !caseReview(item)) return false;
+    if (filter === 'open' && item.status === 'resolved') return false;
+    return `${item.subject} ${item.caseId} ${item.accountId} ${item.address}`.toLocaleLowerCase('es-CL').includes(query);
+  });
+
+  useEffect(() => {
+    const target = focusTarget.current;
+    if (!target) return;
+    focusTarget.current = null;
+    (document.getElementById(target) ?? document.getElementById('queue-title'))?.focus();
+  }, [selectedId]);
+
+  function openCase(id: string) {
+    clearStoreError();
+    focusTarget.current = 'admin-case-title';
+    setSelectedId(id);
+  }
+
+  function returnToQueue() {
+    clearStoreError();
+    focusTarget.current = `admin-row-${selectedId}`;
+    setSelectedId(null);
+  }
+
+  return (
+    <div className="admin-shell">
+      <SkipLink target="admin-main" />
+      <header className="admin-topbar">
+        <div className="admin-topbar-inner">
+          <div className="admin-brand"><span className="brand-mark"><Droplets size={16} strokeWidth={1.5} aria-hidden="true" /></span><strong>AlCubico</strong></div>
+          <div className="admin-topbar-actions">
+            <a href={sample ? adminPath : adminSamplePath} title={sample ? undefined : 'Muestra WhatsApp + SIP'}>{sample ? 'Salir de la muestra' : 'Ver muestra'}</a>
+            <button className="icon-button" type="button" onClick={onMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={16} strokeWidth={1.5} aria-hidden="true" /> : <Sun size={16} strokeWidth={1.5} aria-hidden="true" />}</button>
+          </div>
+        </div>
+      </header>
+      <main className="admin-main" id="admin-main" tabIndex={-1}>
+        {storeError ? <div className="admin-alert" role="alert"><span>{storeError}</span><button className="icon-button" type="button" onClick={clearStoreError} aria-label="Cerrar aviso"><X size={16} strokeWidth={1.5} aria-hidden="true" /></button></div> : null}
+        {selected ? <AdminCaseDetail key={selected.caseId} item={selected} append={append} readOnly={readOnly} storeError={storeError} clearStoreError={clearStoreError} onBack={returnToQueue} /> : (
+          <section aria-labelledby="queue-title">
+            <div className="admin-intro">
+              <h1 id="queue-title" tabIndex={-1}>Control de lecturas</h1>
+              <p>{sample ? 'Muestra de solo lectura · WhatsApp y SIP simulados' : 'Datos de demo · sin envíos externos'}</p>
+            </div>
+            <div className="admin-controls">
+              <div className="admin-filters" role="group" aria-label="Filtrar casos">
+                {adminFilters.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+              </div>
+              <label className="admin-search"><span className="sr-only">Buscar cuenta o reclamo</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cuenta o reclamo" /></label>
+            </div>
+            <div className="admin-queue">
+              {visibleCases.length ? <>
+                <div className="admin-columns" aria-hidden="true"><span>Caso</span><span>Motivo</span><span>Siguiente paso</span></div>
+                <ul className="admin-case-list" aria-label="Casos">
+                  {visibleCases.map((item) => {
+                    const review = caseReview(item);
+                    const latest = sortEvents(item.events).at(-1);
+                    return <li key={item.caseId}>
+                      <button id={`admin-row-${item.caseId}`} className="admin-case-row" type="button" onClick={() => openCase(item.caseId)}>
+                        <span className="admin-cell"><strong>{item.subject}</strong><span className="admin-meta"><span className="mono">{item.accountId}</span>{item.address ? ` · ${item.address}` : ''}</span></span>
+                        <span className="admin-cell">
+                          <span className={review ? 'admin-warning' : undefined}>{item.readingState === 'revision' ? 'Lectura en revisión' : item.billingBlocked ? 'Cargo detenido' : 'Lectura validada'}</span>
+                          <span className="admin-meta">{item.readingState === 'revision' && item.billingBlocked ? 'Cargo detenido' : statusLabel[item.status]}</span>
+                        </span>
+                        <span className="admin-cell admin-next"><span className="sr-only">Siguiente paso: </span><span>{caseNextStep(item)}</span>{latest ? <time className="admin-meta" dateTime={latest.at}>{horaCorta(latest.at)}</time> : null}</span>
+                        <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                      </button>
+                    </li>;
+                  })}
+                </ul>
+              </> : <div className="admin-empty">{query ? 'No hay coincidencias con esta búsqueda' : filter === 'review' ? 'No hay lecturas ni cargos por revisar' : 'No hay casos con este filtro'}</div>}
+            </div>
+            <p className="admin-count admin-meta" role="status">{visibleCases.length} de {cases.length} casos</p>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function AdminCaseDetail({ item, append, readOnly, storeError, clearStoreError, onBack }: {
+  item: CaseItem;
+  append: PortalProps['append'];
+  readOnly: boolean;
+  storeError: string | null;
+  clearStoreError: () => void;
+  onBack: () => void;
+}) {
+  const [composing, setComposing] = useState(false);
+  const [reply, setReply] = useState('');
+  const [pending, setPending] = useState<{ note: string; ids: Set<string> } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const replyInput = useRef<HTMLTextAreaElement>(null);
+  const replyButton = useRef<HTMLButtonElement>(null);
+  const restoreReplyFocus = useRef(false);
+  const events = sortEvents(item.events);
+  const { current, previous } = item.reading;
+  const review = item.readingState === 'revision';
+  const consumption = review || item.billingBlocked || current === null ? null : current - previous;
+  const requested = rereadingRequested(item);
+
+  useEffect(() => {
+    if (composing) replyInput.current?.focus();
+    else if (restoreReplyFocus.current) {
+      restoreReplyFocus.current = false;
+      replyButton.current?.focus();
+    }
+  }, [composing]);
+
+  useEffect(() => {
+    if (!pending) return;
+    if (storeError) {
+      setPending(null);
+    } else if (item.events.some((event) => !pending.ids.has(event.id) && event.kind === 'message'
+      && event.actor === 'agent' && event.channel === 'web' && event.note === pending.note)) {
+      setPending(null);
+      setReply('');
+      setSaved(true);
+    }
+  }, [item.events, pending, storeError]);
+
+  function sendReply(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const note = reply.trim();
+    if (!note || readOnly || pending) return;
+    clearStoreError();
+    setSaved(false);
+    setPending({ note, ids: new Set(item.events.map((entry) => entry.id)) });
+    append(item.caseId, { channel: 'web', actor: 'agent', kind: 'message', note });
+  }
+
+  function toggleReply() {
+    if (composing) restoreReplyFocus.current = true;
+    setComposing(!composing);
+  }
+
+  return (
+    <>
+      <div className="admin-intro admin-detail-intro">
+        <button className="admin-back" type="button" onClick={onBack}><ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />Volver a casos</button>
+        <h1 id="admin-case-title" tabIndex={-1}>{item.subject}</h1>
+        <p><span className="mono">{item.accountId}</span>{item.address ? ` · ${item.address}` : ''} · <span className="mono">{item.caseId}</span></p>
+        <p>{statusLabel[item.status]}{readOnly ? ' · Solo lectura' : ' · Datos de demo'}</p>
+      </div>
+      <div className="admin-detail">
+        <section className="admin-reading" aria-labelledby="admin-reading-title">
+          <h2 id="admin-reading-title" tabIndex={-1}>Lectura del medidor</h2>
+          <p className={review ? 'admin-warning' : 'admin-meta'}>{review ? 'Por revisar · evidencia sin validar' : 'Validada'}</p>
+          <dl className="admin-meter">
+            <div><dt>Anterior</dt><dd className="mono">{formatM3(previous)} m³</dd></div>
+            <div><dt>Actual</dt><dd className={current === null ? '' : 'mono'}>{current === null ? 'Sin lectura' : `${formatM3(current)} m³`}</dd></div>
+            <div className="admin-consumption"><dt>Consumo del período</dt><dd className={consumption === null ? '' : 'mono'}>{consumption === null ? 'Pendiente de validación' : `${formatM3(consumption)} m³`}</dd></div>
+          </dl>
+          <p className="admin-meta">Sin foto adjunta en la demo</p>
+          {item.billingBlocked ? <div className="admin-review">
+            <p className="admin-warning">Cargo detenido</p>
+            {requested ? <p role="status">Relectura solicitada en la demo</p> : !readOnly ? <button className="admin-secondary" type="button" onClick={() => {
+              clearStoreError();
+              append(item.caseId, { channel: 'internal', actor: 'agent', kind: 'note', note: 'Solicitud de relectura' });
+              document.getElementById('admin-reading-title')?.focus();
+            }}>Solicitar relectura</button> : null}
+          </div> : null}
+        </section>
+        <section className="admin-thread" aria-labelledby="admin-thread-title">
+          <h2 id="admin-thread-title">Hilo del caso</h2>
+          <p className="admin-meta">WhatsApp y SIP simulados</p>
+          {events.length ? <ol className="admin-events" aria-label="Historial cronológico del caso" data-case={item.caseId}>
+            {events.map((entry: ClaimEvent) => <li key={entry.id} className="admin-event" data-channel={entry.channel} data-actor={entry.kind === 'transcript' ? 'call' : entry.actor}>
+              {entry.kind === 'transcript' ? <Transcript event={entry} /> : <>
+                <div className="admin-event-meta"><strong>{entry.actor === 'customer' ? 'Cliente' : entry.actor === 'system' ? 'Registro del sistema' : 'Atención'}</strong>{entry.actor !== 'system' || entry.channel !== 'internal' ? <span>{entry.channel === 'sip' && entry.kind === 'note' ? 'Nota de llamada SIP' : channelLabel[entry.channel]}</span> : null}<EventTime at={entry.at} /></div>
+                <p>{entry.note}</p>
+              </>}
+            </li>)}
+          </ol> : <p className="admin-meta">Este caso aún no tiene eventos</p>}
+          {!readOnly && <div className="admin-reply">
+            {!composing ? <button ref={replyButton} className="admin-secondary" type="button" onClick={toggleReply}>Escribir respuesta manual</button> : <form onSubmit={sendReply}>
+              <label htmlFor="reply-input">Respuesta manual</label>
+              <textarea ref={replyInput} id="reply-input" rows={3} maxLength={1000} readOnly={!!pending} value={reply} onChange={(event) => setReply(event.target.value)} aria-describedby="admin-reply-hint" />
+              <div className="admin-reply-actions"><button className="send-button" type="submit" disabled={!reply.trim() || !!pending}>Registrar respuesta</button><button className="admin-secondary" type="button" onClick={toggleReply}>Cerrar redactor</button></div>
+              <p id="admin-reply-hint" className="admin-meta">Solo se guarda en el hilo de la demo</p>
+            </form>}
+            <div role="status" className="admin-meta">{pending ? 'Guardando respuesta…' : saved ? 'Respuesta guardada en el hilo' : ''}</div>
+          </div>}
+        </section>
+      </div>
+    </>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<Access>{session => <App session={session} />}</Access>);

@@ -1,0 +1,24 @@
+.login-shell { min-height: 80svh; display: grid; place-items: center; padding: 24px; color: var(--text); background: var(--bg); }
+.session-strip { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 4px 16px; background: var(--bg-rest); color: var(--text-body); font-size: 13px; }
+.session-strip button { font: inherit; padding: 6px 12px; color: var(--action-text); background: transparent; border: none; cursor: pointer; }
+
+.al3-access { --sheet:#f7f4ed; --ink:#232731; --blue:#293fc8; display:grid; grid-template-columns:48.8% 1fr; min-height:100svh; background:var(--sheet); color:var(--ink); color-scheme:light; }
+.al3-paper { position:relative; display:grid; justify-items:center; align-content:center; padding:112px 0 64px; }
+.al3-brand { position:absolute; inset:5% auto auto 10%; display:flex; align-items:center; gap:12px; }
+.al3-brand b { color:white; background:var(--blue); padding:4px 12px; font-size:24px; border-radius:2px; }
+.al3-form { width:min(67%,32rem); display:grid; gap:16px; }
+.al3-form h1 { margin:0; font-size:clamp(30px,3vw,52px); line-height:1.04; letter-spacing:-.04em; }
+.al3-form p { color:#535962; margin:0 0 12px; }
+.al3-form label { display:grid; gap:8px; font-size:14px; font-weight:600; }
+.al3-form input,.al3-form button { font:inherit; width:100%; min-height:44px; border-radius:4px; padding:10px 12px; }
+.al3-form input { background:#faf8f3; color:var(--ink); border:1px solid #a8a7a1; }
+.al3-form button { border:0; background:var(--blue); color:white; cursor:pointer; }
+.al3-form button:disabled { opacity:.65; cursor:wait; }
+.al3-form :focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+.al3-lente { display:grid; align-content:center; padding:48px 10%; background:#181c25; color:#f7f6ef; }
+.al3-lente strong { font-size:clamp(56px,6vw,96px); letter-spacing:-.06em; line-height:1; }
+.al3-lente p { color:#adb3be; line-height:1.55; }
+.al3-lente div { margin-top:8%; border-top:1px solid #373e49; padding-top:24px; }
+.al3-lente img { display:block; width:min(36%,160px); height:auto; margin:auto; }
+.al3-lente small { display:block; margin-top:16px; color:#abb5bf; font:11px/1.5 var(--font-mono); }
+@media(max-width:700px) { .al3-access { grid-template-columns:1fr; } .al3-paper { padding:100px 24px 40px; } .al3-form { width:min(100%,26rem); } .al3-brand { top:24px; left:24px; } .al3-lente { padding:32px 24px; grid-template-columns:1fr 96px; column-gap:16px; } .al3-lente strong { font-size:48px; } .al3-lente div { grid-area:1 / 2 / 3 / 3; align-self:center; padding:0; border:0; } .al3-lente img { width:80px; } }
