@@ -140,6 +140,13 @@ function crearStore({ query } = {}) {
       if(![sourceAccount,sourceChat].every(validId))return false;
       return run({sourceAccount,sourceChat},`WITH ${INPUT} SELECT to_jsonb(EXISTS(SELECT 1 FROM input i JOIN public.omni_wa_bindings b ON b.zernio_account=i.data->>'sourceAccount' AND b.zernio_chat=i.data->>'sourceChat' WHERE b.active));`);
     },
+    async latestMeterPhoto({sourceAccount,sourceChat,sourceMessage}) {
+      if (![sourceAccount,sourceChat,sourceMessage].every(validId)) return null;
+      return run({sourceAccount,sourceChat,sourceMessage},`WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+        SELECT json_build_object('caseId',t.case_id,'accountId',t.account_id,'photo',
+          (SELECT json_build_object('mime',p.mime,'content',replace(encode(p.picture,'base64'),chr(10),''))
+           FROM public.client_meter_photos p WHERE p.account_id=t.account_id ORDER BY p.taken_at DESC,p.id LIMIT 1)) FROM target t`);
+    },
     inbound: (event) => save(event, 'customer', INBOUND),
     customerFacts: (event) => run({sourceAccount:event.sourceAccount,sourceChat:event.sourceChat,sourceMessage:event.sourceMessage}, CUSTOMER_FACTS),
     outbound: (event) => save(event, 'agent', OUTBOUND),

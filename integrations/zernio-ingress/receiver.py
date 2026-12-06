@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+FILES = runpy.run_path(str(Path(__file__).resolve().with_name('outgoing_files.py')))
 AI = runpy.run_path(str(Path(__file__).resolve().with_name('ai_reply.py')))
 AUDIO = runpy.run_path(str(Path(__file__).resolve().with_name('audio_note.py')))
 CFG = os.environ
@@ -48,12 +49,14 @@ def prepare():
         c.execute("CREATE TABLE IF NOT EXISTS chat_alias (account TEXT NOT NULL, webhook_chat TEXT NOT NULL, rest_chat TEXT NOT NULL, PRIMARY KEY(account,webhook_chat), CHECK(webhook_chat<>rest_chat))")
         c.execute("CREATE TABLE IF NOT EXISTS previous_chat_route (account TEXT NOT NULL, webhook_chat TEXT NOT NULL, rest_chat TEXT NOT NULL, until_at REAL NOT NULL, PRIMARY KEY(account,webhook_chat,until_at))")
 
-def post(url,obj,headers):
+def post(url,obj,headers,limit=262144):
     req=urllib.request.Request(url,data=json.dumps(obj).encode(),headers={'Content-Type':'application/json',**headers})
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args):return None
     with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=6) as r:
-        return json.loads(r.read(262144))
+        raw=r.read(limit+1)
+        if len(raw)>limit:raise ValueError('response_too_large')
+        return json.loads(raw)
 
 def valid_id(s):return isinstance(s,str) and 0<len(s)<=256 and not re.search(r'[\x00-\x1f\x7f]',s)
 
@@ -243,20 +246,44 @@ def tick():
         if superseded():return
         first=not c.execute("SELECT 1 FROM inbox WHERE chat=? AND (reply IN ('accepted','ai_accepted','fallback_accepted') OR direction='outgoing') LIMIT 1",(row['chat'],)).fetchone()
         kind='accepted'; text=AI['ACK'];context={}
+        attachment=None
+        request_kind=FILES['intent'](' '.join(part['body'] for part in batch)) if all(part['direct'] and part['direction']=='incoming' for part in batch) else None
         try:
-            key=AI['credential']()
-            if key:
-                context=case_context(batch[-1]);text=AI['generate'](key,[part['body'] for part in batch],context);kind='ai_accepted'
+            if request_kind:
+                part=batch[-1];context=case_context(part);facts=context.get('facts') or {};case=(facts.get('caso') or {}).get('folio')
+                if context.get('linked') is not True or not case:
+                    text='¿Me indicas tu número de cliente para verificar el suministro antes de compartir el archivo?'
+                elif request_kind=='report':
+                    attachment=('informe.pdf','application/pdf',FILES['report'](facts));text='Informe de cuenta · '+case
+                else:
+                    evidence=post('http://127.0.0.1:5185/api/omni/whatsapp/latest-photo',{'sourceAccount':ACCOUNT,'sourceChat':case_chat(part),'sourceMessage':part['mid']},{'Authorization':'Bearer '+CFG['OMNI_WHATSAPP_TOKEN']},8*1024*1024)
+                    if evidence.get('caseId')!=case:return
+                    if evidence.get('photo'):
+                        attachment=FILES['photo'](evidence['photo']);text='Foto del medidor · '+case
+                    else:text='No encontré una foto en el archivo de este suministro para adjuntar.'
+            else:
+                key=AI['credential']()
+                if key:
+                    context=case_context(batch[-1]);text=AI['generate'](key,[part['body'] for part in batch],context);kind='ai_accepted'
         except Exception:
-            kind='fallback_accepted';text=AI['UNAVAILABLE'];print('ingress model_unavailable',flush=True)
+            attachment=None;kind='fallback_accepted';text='No pude recuperar el archivo solicitado.' if request_kind else AI['UNAVAILABLE'];print('ingress response_unavailable',flush=True)
         if superseded():return
-        if kind=='ai_accepted' and context.get('linked') is True:
+        if (attachment or kind=='ai_accepted') and context.get('linked') is True:
             current=case_context(batch[-1]);
             def identity(v):return (v.get('facts') or {}).get('caso',{}).get('folio')
             if current.get('linked') is not True or identity(current)!=identity(context):return
         if first:text=AI['GREETING']+' '+text
         text=text[:2000];now=dt.datetime.now(dt.timezone.utc).isoformat()
-        ack=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(row['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':text,'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':hashlib.sha256(('al3-reception:'+row['event']).encode()).hexdigest()})
+        if attachment:
+            if superseded():return
+            # A timeout is ambiguous: do not send again without checking the provider receipt.
+            try:ack=FILES['send'](ACCOUNT,row['chat'],CFG['WHATSAPP_ZERNIO_API_KEY'],batch[-1]['event'],text,attachment)
+            except Exception:ack={}
+            if not (ack.get('success') is True and valid_id((ack.get('data') or {}).get('messageId'))):
+                c.execute("UPDATE inbox SET reply='file_uncertain' WHERE event=?",(batch[-1]['event'],));c.commit();return
+            kind='file_accepted'
+        else:
+            ack=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(row['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':text,'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':hashlib.sha256(('al3-reception:'+row['event']).encode()).hexdigest()})
         mid=(ack.get('data') or {}).get('messageId');
         if ack.get('success') is True and valid_id(mid):
             c.execute('UPDATE inbox SET reply=? WHERE event=?',(kind,batch[-1]['event']))

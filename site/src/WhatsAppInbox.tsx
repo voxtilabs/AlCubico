@@ -104,6 +104,8 @@ function ackLabel(reply: string) {
     case 'claimed': return 'Sin confirmación de respuesta automática';
     case 'accepted': return 'Acuse automático aceptado por Zernio';
     case 'manual_handled': return 'Respondido por Operaciones';
+    case 'file_accepted': return 'Adjunto aceptado por Zernio';
+    case 'file_uncertain': return 'Envío del adjunto sin confirmar';
     case 'ai_accepted': return 'Respuesta generada por IA aceptada por Zernio';
     case 'fallback_accepted': return 'Aviso de indisponibilidad aceptado por Zernio';
     default: return null;

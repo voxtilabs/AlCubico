@@ -9,7 +9,8 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
     const incoming=path==='/api/omni/whatsapp/received';
     const outgoing=path==='/api/omni/whatsapp/accepted';
     const checkLink=path==='/api/omni/whatsapp/link-status';
-    if(!voice&&!incoming&&!outgoing&&!checkLink)return false;
+    const photo=path==='/api/omni/whatsapp/latest-photo';
+    if(!voice&&!incoming&&!outgoing&&!checkLink&&!photo)return false;
     const answer=(s,b)=>{send(res,s,b);return true;};
     if(!enabled||req.method!=='POST')return answer(404,{error:'not_found'});
     const key=voice?env.OMNI_VOXIA_TOKEN:env.OMNI_WHATSAPP_TOKEN;
@@ -28,6 +29,10 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
           const turn={actor:row.actor,text:String(row.text).slice(0,500)};bytes+=Buffer.byteLength(JSON.stringify(turn));if(bytes>3600)break;history.unshift(turn);
         }
         return answer(200,{estado:'vinculada',caseId:found.caseId,historial_whatsapp:history});
+      }
+      if(photo){
+        if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||env.ALCUBICO_WHATSAPP_FACTS!=='1')return answer(403,{error:'invalid_scope'});
+        const data=await store.latestMeterPhoto(b);return data?answer(200,data):answer(404,{error:'not_linked'});
       }
       if(checkLink){
         if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT)return answer(403,{error:'invalid_scope'});
