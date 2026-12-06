@@ -1,0 +1,24 @@
+[Unit]
+Description=Solicitudes web de llamada de ALcubico
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/alcubico-callback
+Environment=ALCUBICO_CALLBACK_PORT=3102
+EnvironmentFile=/etc/alcubico-callback/settings.env
+LoadCredential=voxia-bearer:/etc/alcubico-callback/voxia-bearer
+LoadCredential=omni-web-token:/etc/alcubico-callback/omni-web-token
+ExecStart=/usr/bin/node /opt/alcubico-callback/server.cjs
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -132,6 +132,34 @@ WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
 SELECT json_build_object('bound',(b.case_id,b.account_id)=(t.case_id,t.account_id),'caseId',t.case_id)
 FROM input i JOIN target t ON true
 JOIN public.omni_voice_bindings b ON b.source_tenant=i.data->>'tenant' AND b.source_call=i.data->>'callId';`;
+// Web call requests: one provisional account, one fresh case per request.
+// The account never holds customer data and is never attached to a supply.
+const WEB_ACCOUNT = 'WX-900001';
+const WEB_CASE = `INSERT INTO public.accounts(account_id,name,address,meter,tariff)
+VALUES ('${WEB_ACCOUNT}','Contacto web (no verificado)','Sin dirección','Sin medidor','residencial')
+ON CONFLICT (account_id) DO NOTHING;
+WITH ${INPUT}
+INSERT INTO public.cases(case_id,account_id,subject,subject_key)
+SELECT i.data->>'caseId','${WEB_ACCOUNT}',i.data->>'subject',i.data->>'subjectKey' FROM input i
+WHERE EXISTS (SELECT 1 FROM public.accounts a WHERE a.account_id='${WEB_ACCOUNT}' AND a.name='Contacto web (no verificado)')
+ON CONFLICT (case_id) DO NOTHING;
+WITH ${INPUT}
+SELECT json_build_object('caseId',c.case_id,'accountId',c.account_id)
+FROM input i JOIN public.cases c ON (c.case_id,c.account_id)=(i.data->>'caseId','${WEB_ACCOUNT}');`;
+const WEB_BIND = `WITH ${INPUT}
+INSERT INTO public.omni_voice_bindings(source_tenant,source_agent,source_call,case_id,account_id,verified_at)
+SELECT i.data->>'tenant', i.data->>'agent', i.data->>'callId', c.case_id, c.account_id, now()
+FROM input i JOIN public.cases c ON (c.case_id,c.account_id)=(i.data->>'caseId','${WEB_ACCOUNT}')
+ON CONFLICT (source_tenant, source_call) DO NOTHING;
+WITH ${INPUT}
+SELECT json_build_object('case',EXISTS(SELECT 1 FROM public.cases c WHERE (c.case_id,c.account_id)=(i.data->>'caseId','${WEB_ACCOUNT}')),
+ 'bound',(b.case_id,b.account_id)=(i.data->>'caseId','${WEB_ACCOUNT}'))
+FROM input i LEFT JOIN public.omni_voice_bindings b ON b.source_tenant=i.data->>'tenant' AND b.source_call=i.data->>'callId';`;
+function webCaseId(requestId) {
+  let h = 0;
+  for (let i = 0; i < requestId.length; i++) h = (h * 31 + requestId.charCodeAt(i)) >>> 0;
+  return `C-900000-${100000 + h % 900000}`;
+}
 const VOICE_CONTEXT = context(VOICE_TARGET);
 
 // query must send SQL to psql -AtX via stdin, and reject on a failed process
@@ -187,6 +215,16 @@ function crearStore({ query } = {}) {
     async bindVoiceCall({sourceAccount,sourceChat,sourceMessage,tenant,agent,callId} = {}) {
       if (![sourceAccount, sourceChat, sourceMessage, tenant, agent, callId].every(validId)) return null;
       return run({sourceAccount, sourceChat, sourceMessage, tenant, agent, callId}, BIND_VOICE);
+    },
+    async webCase({requestId, topic} = {}) {
+      if (typeof requestId !== 'string' || !/^[0-9a-f-]{8,64}$/iu.test(requestId) ||
+        typeof topic !== 'string' || !/^[a-z]{1,24}$/u.test(topic)) return null;
+      const caseId = webCaseId(requestId.toLowerCase());
+      return run({caseId, subject: `Solicitud de llamada web · ${topic}`.slice(0, 200), subjectKey: 'web-' + caseId.slice(-6)}, WEB_CASE);
+    },
+    async webBind({caseId, callId, tenant, agent} = {}) {
+      if (![caseId, callId, tenant, agent].every(validId) || !/^C-900000-[0-9]{6}$/u.test(caseId)) return null;
+      return run({caseId, callId, tenant, agent}, WEB_BIND);
     },
     outbound: (event) => save(event, 'agent', OUTBOUND),
     async voiceContext(call) {
