@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import './app.css';
 import './meson-polish.css';
+import './mi-cuenta.css';
 import {
   channelLabel, fechaCorta, formatM3, horaCorta, horaCortaDeTiempo,
   loadCases, loadCliente, loadChannelMessages, loadVoxiaCalls, postMessage, postReply,
@@ -38,15 +39,16 @@ function App({ session }: { session: Session }) {
   const readOnly = admin ? !cases?.length : !casoCliente;
   const [mode, setMode] = useState<'dia' | 'noche'>(() => {
     let saved: string | null = null;
-    try { saved = localStorage.getItem('alcubico-mode'); } catch { /* Storage may be blocked. */ }
+    try { saved = localStorage.getItem(admin ? 'alcubico-mode' : 'alcubico-client-mode'); } catch { /* Storage may be blocked. */ }
     if (saved === 'dia' || saved === 'noche') return saved;
+    if (!admin) return 'noche';
     return typeof window.matchMedia !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'dia';
   });
 
   useEffect(() => {
     document.documentElement.dataset.mode = mode;
-    try { localStorage.setItem('alcubico-mode', mode); } catch { /* Theme still works in memory. */ }
-  }, [mode]);
+    try { localStorage.setItem(admin ? 'alcubico-mode' : 'alcubico-client-mode', mode); } catch { /* Theme still works in memory. */ }
+  }, [mode,admin]);
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());

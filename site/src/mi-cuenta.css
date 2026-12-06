@@ -1,0 +1,47 @@
+.client-shell {
+  --rail-width: clamp(10.5rem, 16vw, 16rem);
+  --rail: var(--bg-raised); --surface: var(--bg-raised); --rim: var(--border);
+  --metric: var(--action-text); --wash: var(--bg);
+  display: grid; align-content: start; min-height: 100svh;
+  grid-template-columns: var(--rail-width) minmax(0,1fr);
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: 'brand account' 'tabs content' 'space content' 'space foot';
+  background: linear-gradient(to right,var(--rail) 0 var(--rail-width),var(--wash) var(--rail-width)); color: var(--text);
+}
+[data-mode=noche] .client-shell {
+  --rail:#131a24; --wash:#10141d; --surface:#1a222d; --rim:#303d50;
+  --metric:#92baff; --text:#f1f4fa; --text-body:#d5dfeb; --text-muted:#a6b4c8;
+}
+.client-shell .client-header { grid-area:brand; flex-flow:column; align-items:flex-start; justify-content:flex-start; gap:1rem; background:transparent; padding:1.4rem 1rem .75rem; border:0; }
+.client-brand,.client-header-meta { flex-wrap:wrap; }
+.client-header-meta { justify-content:space-between; width:100%; }
+.client-shell .brand-mark { border-radius:50%; }
+.client-shell .client-account-band { grid-area:account; align-items:center; padding:clamp(1.4rem,3.2vw,3rem) clamp(1.2rem,4vw,4rem) 1rem; border:0; background:transparent; }
+.client-shell .client-account-id strong { font-size:clamp(1.15rem,2vw,1.65rem); }
+.client-shell .client-tabs { grid-area:tabs; display:flex; flex-direction:column; align-self:start; gap:.4rem; padding:.8rem; border:0; background:transparent; }
+.client-shell .client-tab { width:100%; min-height:44px; border:1px solid transparent; border-radius:.55rem; color:var(--text-body); font:inherit; font-size:.88rem; }
+.client-shell .client-tab-active { color:var(--metric); border-color:var(--rim); background:var(--surface); font-weight:650; }
+.client-shell .client-main { grid-area:content; display:block; min-width:0; padding:1rem clamp(1.2rem,4vw,4rem) 2rem; }
+.client-shell .client-stack { width:100%; max-width:78rem; }
+.client-shell .detail-section, .client-main > p[role=status] { padding:clamp(1rem,2vw,2rem); background:var(--surface); border:1px solid var(--rim); border-radius:.85rem; }
+.client-shell .detail-section:has(#medidor-al3) { background:transparent; border:0; padding:0; }
+.client-shell .section-title h1 { font-size:clamp(1.7rem,3.3vw,3rem); line-height:1.06; letter-spacing:-.045em; }
+.client-shell .reading-comparison.telemetria-metricas { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; border:0; padding:0; margin:1.3rem 0 1rem; background:transparent; }
+.client-shell .reading-comparison.telemetria-metricas > div { justify-content:center; overflow:hidden; position:relative; isolation:isolate; min-height:7.4rem; padding:1.2rem; border-radius:.8rem; border:1px solid var(--rim); background:var(--surface); }
+[data-mode=noche] .client-shell .reading-comparison.telemetria-metricas > div { background:linear-gradient(115deg,#1a2330,#202c3b); }
+.client-shell .reading-comparison.telemetria-metricas > div::after { content:''; position:absolute; z-index:-1; width:6.7rem; aspect-ratio:1; right:-1.9rem; bottom:-3rem; border:1px solid var(--rim); border-radius:50%; box-shadow:0 0 0 7px transparent,0 0 0 8px var(--rim),0 0 0 17px transparent,0 0 0 18px var(--rim); }
+.client-shell .reading-comparison strong { color:var(--metric); font-size:clamp(1.55rem,3.2vw,3rem); font-variant-numeric:tabular-nums; }
+.client-shell .telemetria-cierre { gap:1rem; }.client-shell .telemetria-cierre > div { border:0; border-left:2px solid var(--rim); padding:.25rem .75rem; }
+.client-shell .client-table :is(th,td) { padding:.75rem .55rem; }.client-shell .client-table td { font-variant-numeric:tabular-nums; }
+.client-shell .client-footer { grid-area:foot; border:0; background:transparent; padding:1rem clamp(1.2rem,4vw,4rem); }
+.client-shell :focus-visible { outline:2px solid var(--metric); outline-offset:2px; }
+@media(max-width:720px) {
+  .client-shell { display:flex; background:var(--wash); }
+  .client-shell .client-header { flex-direction:row; align-items:center; justify-content:space-between; background:var(--rail); }
+  .client-header-meta { width:auto; }
+  .client-shell .client-tabs { flex-direction:row; align-self:stretch; padding:.5rem 1rem; overflow-x:auto; }
+  .client-shell .client-tab { flex:1; justify-content:center; padding:.5rem; }
+  .client-shell .client-account-band { align-items:flex-start; }
+  .client-shell .client-main { padding:1rem; }
+  .client-shell .reading-comparison.telemetria-metricas > div { min-height:5.5rem; padding:.75rem; }
+}
