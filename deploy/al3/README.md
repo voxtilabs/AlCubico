@@ -11,3 +11,9 @@ El lector de AWS mantiene sus rutas `/summary`, `/daily` y `/captures`. Después
 Cuando el lector carece de permiso para consultar S3, `AL3_EVIDENCE_LOCAL_DIR` permite exhibir copias ya descargadas desde AWS IoT en una carpeta privada del servidor. El servicio usa `fotos.json` con hasta seis entradas de `id`, `fecha` ISO y `estado`, junto al JPEG `<id>.jpg`. La colección requiere actualización explícita mientras se usa esa opción.
 
 Voxia recibe el resumen por `POST /api/telemetria/canales`, con el token de servicio y el identificador autorizado en `AL3_TELEMETRIA_VOXIA_TENANT`. La consulta de compatibilidad de la demo por `/api/ingesta?accountId=WX-000001` se limita al resumen.
+
+## Perfil de OCR para el medidor de seis ruedas
+
+`ocr_medidor.py` rectifica la fila según el encuadre de montaje del piloto. Envía variantes de una captura en un solo documento a Textract y exige coincidencia entre dos recortes. Usa el ángulo y el polígono de Textract para recuperar el orden de los dígitos. El JPEG de S3 conserva la captura original. Las coordenadas dependen del montaje actual y requieren recalibración si cambia el encuadre.
+
+`integrar_ocr_medidor.py` aplica los puntos de integración a una copia del Lambda de ingesta. Conserva su capa Pillow, sus cuotas y el resultado de revisión si no se reúnen los votos. Con dos decimales, `000008` corresponde a 0,08 m³, equivalentes a 80 L.
