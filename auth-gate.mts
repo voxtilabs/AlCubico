@@ -52,6 +52,21 @@ export async function authenticate(req: IncomingMessage, res: ServerResponse, pa
   const c = settings();
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== c.origin) throw deny(403,'Origen no permitido');
   const sid = req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(c.name+'='))?.slice(c.name.length+1) || '';
+  if (path === '/api/auth/register' && req.method === 'POST') {
+    const { email: rawEmail, password } = await credentials(req);
+    const email = rawEmail.trim();
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw deny(400,'Correo inválido');
+    if (password.length < 12 || password.length > 128) throw deny(400,'Usa una contraseña de 12 a 128 caracteres');
+    const r = await upstream(c, '/signup', { method:'POST', body:JSON.stringify({email,password}) });
+    if (!r.ok) {
+      const code = (await r.json().catch(()=>({}))).error_code;
+      if (r.status === 429) throw deny(429,'Demasiadas solicitudes. Intenta más tarde.');
+      if (code === 'weak_password') throw deny(400,'Elige una contraseña más segura');
+      if (code !== 'user_already_exists' && code !== 'email_exists') throw deny(503,'No se pudo completar el registro. Intenta más tarde.');
+    }
+    // A signup never creates a portal session or assigns access to a meter.
+    send(res,202,{ok:true}); return null;
+  }
   if (path === '/api/auth/login' && req.method === 'POST') {
     const login = await credentials(req);
     const r = await upstream(c, '/token?grant_type=password', { method:'POST', body:JSON.stringify(login) });

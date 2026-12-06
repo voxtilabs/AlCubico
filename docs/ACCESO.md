@@ -11,7 +11,7 @@ El navegador habla con el servidor Node del mismo origen. El servidor usa Supaba
 
 ## Usuarios y permisos
 
-Dar de alta o invitar a cada persona en la instancia elegida. El administrador de Supabase asigna **app_metadata**, no `user_metadata`, mediante la API administrativa en un entorno privado. Preservar las demás claves de metadata. AlCubico no lleva la clave administrativa ni permite al cliente concederse permisos.
+La opción «Crear cuenta» llama a `POST /api/auth/register` y solicita el alta a Supabase con correo y contraseña (12–128 caracteres). Para activarla en un entorno, GoTrue debe admitir altas por correo; comprobar la entrega de confirmaciones y los límites de solicitudes antes de abrirla al público. Una solicitud aceptada no inicia sesión ni da acceso a datos. También es posible invitar usuarios. El administrador de Supabase asigna **app_metadata**, no `user_metadata`, mediante la API administrativa en un entorno privado. Preservar las demás claves de metadata. AlCubico no lleva la clave administrativa ni permite al cliente concederse permisos.
 
 - Cliente: `app_metadata.alcubico = {"role":"client","account_id":"WX-000002"}`; reemplazar el ejemplo por la cuenta existente asignada y verificada.
 - Operaciones: `app_metadata.alcubico = {"role":"admin"}`; puede leer la bandeja completa y responder. No es el rol administrador de Supabase.

@@ -7,9 +7,15 @@ const path = require('node:path');
 
 test('AlCubico enforces sessions and per-role access at the HTTP boundary', async t => {
   const users = { household: { role: 'client', account_id: 'WX-000002' }, operations: { role: 'admin' } };
+  const signups = [];
   const auth = http.createServer(async (req,res) => {
     const reply = (status, obj) => {res.writeHead(status, {'Content-Type':'application/json'});res.end(JSON.stringify(obj));};
     if(req.headers.apikey !== 'test-public-key') return reply(401,{});
+    if(req.url === '/auth/v1/signup') {
+      let text=''; for await(const chunk of req)text+=chunk;
+      const data=JSON.parse(text);signups.push(data);
+      return signups.length===1 ? reply(200,{access_token:'fixture-only'}) : reply(422,{error_code:'user_already_exists'});
+    }
     if(req.url === '/auth/v1/token?grant_type=password') {
       let body='';for await(const chunk of req)body+=chunk;
       const {email,password}=JSON.parse(body);return password==='fixture' ? reply(200,{access_token:email,expires_in:3600}) : reply(400,{});
@@ -23,6 +29,14 @@ test('AlCubico enforces sessions and per-role access at the HTTP boundary', asyn
   const base=String(line).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
   const post=(path,body={},cookie='',origin='http://localhost:5173')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie},body:JSON.stringify(body)});
   assert.equal((await fetch(base+'/api/cases')).status,401);
+  const signup={email:'persona@example.test',password:'clave-de-prueba-123'};
+  assert.equal((await post('/api/auth/register',{...signup,password:'corta'})).status,400);
+  assert.equal((await post('/api/auth/register',signup,'','https://other.invalid')).status,403);
+  const created=await post('/api/auth/register',{...signup,role:'admin',account_id:'WX-000002'});
+  assert.deepEqual(signups,[signup]);assert.equal(created.status,202);assert.equal(created.headers.get('set-cookie'),null);
+  assert.deepEqual(await created.json(),{ok:true});
+  const duplicate=await post('/api/auth/register',signup);assert.equal(duplicate.status,202);assert.deepEqual(await duplicate.json(),{ok:true});
+  assert.equal((await post('/api/auth/login',{email:signup.email,password:'fixture'})).status,403);
   assert.equal((await post('/api/auth/login',{email:'household',password:'invalid'})).status,401);
   assert.equal((await post('/api/auth/login',{email:'unassigned',password:'fixture'})).status,403);
   const login=await post('/api/auth/login',{email:'household',password:'fixture'});assert.equal(login.status,200);assert.deepEqual(await login.json(),{role:'client',accountId:'WX-000002'});

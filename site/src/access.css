@@ -15,6 +15,7 @@
 .al3-form input { background:#191e24; color:var(--ink); border:1px solid #505862; }
 .al3-form button { display:flex; align-items:center; justify-content:space-between; font-weight:650; border:0; background:var(--blue); color:white; cursor:pointer; }
 .al3-form button:disabled { opacity:.65; cursor:wait; }
+.al3-form .al3-switch { justify-content:center; min-height:36px; background:transparent; color:#d1daff; text-decoration:underline; text-underline-offset:3px; }
 .al3-form :focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
 .al3-lente { display:grid; align-content:end; padding:8%; background:#106378 center/cover no-repeat; color:white; }
 .al3-lente strong { display:block; font-size:clamp(48px,6.48vw,112px); font-weight:550; letter-spacing:-.055em; line-height:.98; }
