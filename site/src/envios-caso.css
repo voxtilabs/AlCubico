@@ -30,9 +30,9 @@
   background: var(--bg-rest);
   color: var(--text-body);
 }
+.envios-canal img { display: block; object-fit: contain; }
 
 .envios-aviso { align-items: center; }
-.envios-aviso[role="status"] .envios-canal { color: var(--warn); }
 .envios-fila strong { color: var(--text); font-size: .8125rem; font-weight: 600; }
 .envios-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 2px; }
 .envios-meta time { color: var(--text-muted); font-family: inherit; }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Mail, MessageCircleMore } from 'lucide-react';
+import { Mail } from 'lucide-react';
+// WhatsApp brand asset mirrored at https://commons.wikimedia.org/wiki/File:WhatsApp_Logo_green.svg
+import whatsappMark from './whatsapp-mark.svg?url';
 import './envios-caso.css';
 
 type Channel = 'WhatsApp' | 'Correo';
@@ -16,9 +18,10 @@ function label(r:Delivery) {
 }
 
 function ChannelIcon({ channel }: { channel: Channel }) {
-  const Icon = channel === 'Correo' ? Mail : MessageCircleMore;
   return <span className="envios-canal" role="img" aria-label={channel} title={channel}>
-    <Icon size={16} aria-hidden="true" />
+    {channel === 'WhatsApp'
+      ? <img src={whatsappMark} width="17" height="17" alt="" />
+      : <Mail size={17} strokeWidth={1.65} aria-hidden="true" />}
   </span>;
 }
 
