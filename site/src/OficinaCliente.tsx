@@ -168,7 +168,7 @@ function OfficeContent({ data }: { data: OfficeData }) {
         </dl>
       </section>
 
-      {linked && <MeterSummary {...meter} />}
+      {linked && <MeterSummary {...meter} account={account} />}
 
       <div className="oc-overview">
         <BillingChart bills={bills} />
@@ -229,7 +229,58 @@ function liters(value: number | null) {
   return value === null ? 'Sin datos' : number.format(value) + ' L';
 }
 
-function MeterSummary({ data, failed, retry }: ReturnType<typeof useTelemetriaOficina>) {
+function TariffPdf({ account, data }: { account: OfficeData['account']; data: TelemetriaOficina }) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+
+  async function openPdf() {
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    let url: string | undefined;
+    setStatus('loading');
+    try {
+      const { crearFichaTarifaria } = await import('./ficha-tarifaria-pdf');
+      const pdf = await crearFichaTarifaria(account, data, `${import.meta.env.BASE_URL}marca-orilla.png`);
+      if (tab?.closed) {
+        setStatus('idle');
+        return;
+      }
+      const pdfUrl = URL.createObjectURL(pdf);
+      url = pdfUrl;
+      if (tab) {
+        tab.location.replace(pdfUrl);
+        const watchClosed = window.setInterval(() => {
+          if (!tab.closed) return;
+          window.clearInterval(watchClosed);
+          URL.revokeObjectURL(pdfUrl);
+        }, 2_000);
+      } else {
+        const link = document.createElement('a');
+        link.href = pdfUrl;
+        link.download = 'AL3-ficha-tarifaria.pdf';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+      }
+      setStatus('idle');
+    } catch {
+      if (url) URL.revokeObjectURL(url);
+      tab?.close();
+      setStatus('error');
+    }
+  }
+
+  return <>
+    <p>
+      <button className="oc-tariff-pdf" type="button" disabled={status === 'loading'} onClick={openPdf}>
+        {status === 'loading' ? 'Generando ficha…' : 'Ficha de tarifa AL3 (PDF)'}
+      </button>
+      {data.tarifa?.comuna && ` · ${data.tarifa.comuna}`}
+      {' · '}{data.tarifa?.periodo === 'punta' ? 'Período punta' : 'Período no punta'}
+    </p>
+    {status === 'error' && <p className="oc-meter-details" role="status">No se pudo abrir la ficha PDF. Intenta nuevamente.</p>}
+  </>;
+}
+
+function MeterSummary({ account, data, failed, retry }: ReturnType<typeof useTelemetriaOficina> & { account: OfficeData['account'] }) {
   return <section className="oc-panel oc-meter" aria-labelledby="oc-meter-title">
     <h2 id="oc-meter-title">Lectura del medidor y tarifa</h2>
     {!data ? <div className="oc-notice oc-meter-details">
@@ -260,8 +311,7 @@ function MeterSummary({ data, failed, retry }: ReturnType<typeof useTelemetriaOf
           : 'Total proyectado al cierre ' + peso.format(data.cierreMes.montoReferencialClp) + '.'}
       </p>
       {data.tarifa && <div className="oc-meter-tariff">
-        <p><a href={data.tarifa.fuente}>{data.tarifa.prestador} · {data.tarifa.comuna}</a>
-          {' · '}{data.tarifa.periodo === 'punta' ? 'Período punta' : 'Período no punta'}</p>
+        <TariffPdf account={account} data={data} />
         <dl className="oc-meter-rates">
           <div><dt>Cargo fijo</dt><dd>{peso.format(data.tarifa.cargoFijoClp)}</dd></div>
           <div><dt>Agua potable</dt><dd>{rateNumber.format(data.tarifa.aguaClpM3)} CLP/m³</dd></div>

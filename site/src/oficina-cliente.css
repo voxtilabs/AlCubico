@@ -108,7 +108,17 @@
 .oc-meter-times dt { color: var(--text-muted); font-size: .8125rem; }
 .oc-meter-times dd { font-weight: 650; }
 .oc-meter-tariff { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border); }
-.oc-meter-tariff a { color: var(--action-text); text-underline-offset: .2em; }
+.oc-tariff-pdf {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.oc-tariff-pdf:disabled { cursor: wait; }
 .oc-meter-tariff .oc-meter-rates { margin-top: 10px; }
 .oc-meter-rates dd { font-weight: 650; }
 
