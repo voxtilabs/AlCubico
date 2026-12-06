@@ -94,6 +94,21 @@
 .oc-account dd { margin-top: 2px; font-weight: 650; }
 .oc-code { font-family: var(--font-mono); font-size: .86em; font-variant-numeric: tabular-nums; }
 
+.oc-meter-values, .oc-meter-rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 10px;
+}
+.oc-meter .oc-meter-values { margin-top: 16px; }
+.oc-meter-values > div { padding: 12px; border-radius: var(--radius-control); background: var(--bg-rest); }
+.oc-meter-values dt, .oc-meter-rates dt { color: var(--text-muted); font-size: .8125rem; }
+.oc-meter-values dd { margin-top: 3px; font-size: 1.25rem; font-weight: 650; }
+.oc .oc-meter-details { margin-top: 11px; }
+.oc-meter-tariff { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border); }
+.oc-meter-tariff a { color: var(--action-text); text-underline-offset: .2em; }
+.oc-meter-tariff .oc-meter-rates { margin-top: 10px; }
+.oc-meter-rates dd { font-weight: 650; }
+
 .oc-payment-summary p, .oc-bills-heading p { margin-top: 6px; }
 .oc-payment-summary dl { margin-top: 12px; }
 .oc-payment-summary dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--border); }
