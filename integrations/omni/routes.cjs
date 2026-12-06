@@ -1,0 +1,38 @@
+'use strict';
+const {timingSafeEqual, createHash}=require('node:crypto');
+const digest=value=>createHash('sha256').update(value).digest();
+function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
+  const enabled=env.ALCUBICO_OMNI_ENABLED==='1';
+  const store=enabled ? (storeFactory||require('./store.cjs').crearStore)({query}):null;
+  return async function route(req,res,path){
+    const voice=path==='/api/omni/voxia/lookup';
+    const incoming=path==='/api/omni/whatsapp/received';
+    const outgoing=path==='/api/omni/whatsapp/accepted';
+    if(!voice&&!incoming&&!outgoing)return false;
+    const answer=(s,b)=>{send(res,s,b);return true;};
+    if(!enabled||req.method!=='POST')return answer(404,{error:'not_found'});
+    const key=voice?env.OMNI_VOXIA_TOKEN:env.OMNI_WHATSAPP_TOKEN;
+    if(!key||key.length<32||env.OMNI_VOXIA_TOKEN===env.OMNI_WHATSAPP_TOKEN)return answer(503,{error:'not_configured'});
+    const auth=req.headers.authorization||'';
+    if(!timingSafeEqual(digest(auth),digest('Bearer '+key)))return answer(401,{error:'unauthorized'});
+    try {
+      const b=await readBody(req);if(!b||typeof b!=='object'||Array.isArray(b))return answer(400,{error:'invalid_body'});
+      if(voice){
+        if(b.operation!=='lookup'||!env.SIP_VOXIA_AGENT||!env.SIP_VOXIA_TENANT||b.tenant_id!==env.SIP_VOXIA_TENANT||typeof b.call_id!=='string'||!b.call_id||b.call_id.length>200||b.call_id!==req.headers['x-voxia-call-id'])return answer(403,{error:'invalid_scope'});
+        const found=await store.voiceContext({tenant:env.SIP_VOXIA_TENANT,agent:env.SIP_VOXIA_AGENT,callId:b.call_id});
+        if(!found)return answer(200,{estado:'llamada_no_vinculada'});
+        // Voxia caps the lookup result at 4500 characters. Preserve whole turns.
+        const history=[];let bytes=0;
+        for(const row of found.history.filter(x=>x.channel==='whatsapp').slice(-12).reverse()){
+          const turn={actor:row.actor,text:String(row.text).slice(0,500)};bytes+=Buffer.byteLength(JSON.stringify(turn));if(bytes>3600)break;history.unshift(turn);
+        }
+        return answer(200,{estado:'vinculada',caseId:found.caseId,historial_whatsapp:history});
+      }
+      if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||typeof b.sourceChat!=='string'||!b.sourceChat||b.sourceChat.length>512||typeof b.sourceMessage!=='string'||!b.sourceMessage||b.sourceMessage.length>512||typeof b.text!=='string'||!b.text.trim()||b.text.length>16000||typeof b.at!=='string'||!Number.isFinite(Date.parse(b.at)))return answer(400,{error:'invalid_event'});
+      const entry={sourceAccount:b.sourceAccount,sourceChat:b.sourceChat,sourceMessage:b.sourceMessage,at:b.at,text:b.text};
+      if(incoming){const result=await store.inbound(entry);return answer(200,result?{linked:true,history:result.history}:{linked:false});}
+      await store.outbound(entry);return answer(200,{ok:true});
+    }catch{return answer(503,{error:'omni_unavailable'});}
+  };
+}
+module.exports={makeOmniRoutes};

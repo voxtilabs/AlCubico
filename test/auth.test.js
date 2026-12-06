@@ -23,11 +23,13 @@ test('AlCubico enforces sessions and per-role access at the HTTP boundary', asyn
   const base=String(line).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
   const post=(path,body={},cookie='',origin='http://localhost:5173')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie},body:JSON.stringify(body)});
   assert.equal((await fetch(base+'/api/cases')).status,401);
+  assert.equal((await fetch(base+'/api/cases/C-202612-000001/calls')).status,401);
   assert.equal((await post('/api/auth/login',{email:'household',password:'invalid'})).status,401);
   assert.equal((await post('/api/auth/login',{email:'unassigned',password:'fixture'})).status,403);
   const login=await post('/api/auth/login',{email:'household',password:'fixture'});assert.equal(login.status,200);assert.deepEqual(await login.json(),{role:'client',accountId:'WX-000002'});
   const header=login.headers.get('set-cookie');assert.match(header,/HttpOnly/);assert.match(header,/SameSite=Strict/);const cookie=header.split(';')[0];
   const get=p=>fetch(base+p,{headers:{Cookie:cookie}});
+  assert.equal((await get('/api/cases/C-202612-000001/calls')).status,403);
   assert.equal((await get('/api/cases')).status,403);assert.equal((await get('/api/accounts/WX-000003')).status,403);
   assert.equal((await post('/api/cases/C-202612-000001/reply',{note:'fixture'},cookie)).status,403);
   assert.equal((await post('/api/auth/logout',{},cookie,'https://other.invalid')).status,403);

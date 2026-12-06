@@ -1,0 +1,18 @@
+# Caso compartido: WhatsApp y Voxia
+
+Redis agrupa mensajes, no decide la identidad del cliente. PostgreSQL vincula el chat verificado y la llamada verificada al mismo par `(case_id, account_id)`. Una consulta no crea el vínculo, y ninguna ruta acepta que el usuario elija `caseId` en texto libre. No se comparte el historial de llamadas antiguas por coincidencia de número. Esta integración no registra plantillas, origina llamadas ni envía comprobantes espontáneos al colgar.
+
+## Activación
+
+1. Aplicar `integrations/sip/schema.sql` y después `integrations/omni/schema.sql` a la base de AlCubico. Deben existir la cuenta y el caso correctos. Las notas privadas de operadores no entran en el contexto.
+2. Configurar en el servidor `ALCUBICO_OMNI_ENABLED=1`, `ALCUBICO_SIP_ENABLED=1`, `OMNI_ZERNIO_ACCOUNT`, `SIP_VOXIA_TENANT`, `SIP_VOXIA_AGENT` y dos secretos distintos de al menos 32 caracteres: `OMNI_WHATSAPP_TOKEN` y `OMNI_VOXIA_TOKEN`. Incluir `integrations/omni/routes.cjs` y `store.cjs` en el release Node, no solo `dist/`.
+3. En el puente WhatsApp configurar `WHATSAPP_OMNI_ENABLED=1`, `WHATSAPP_OMNI_BASE_URL` (incluye el prefijo de la aplicación si lo hay) y únicamente su `OMNI_WHATSAPP_TOKEN`. Requiere el receptor documentado en `integrations/whatsapp/README.md`. La clave de inbox no sustituye al secreto del webhook.
+4. En Voxia, añadir un conector CRM **adicional**, no reemplazar la telemetría del medidor. Su destino es `POST <base>/api/omni/voxia/lookup`, con `Authorization: Bearer <OMNI_VOXIA_TOKEN>`. Usar el contrato de Voxia: `operation=lookup`, `tenant_id`, `call_id` y cabecera coincidente `X-Voxia-Call-ID`. La versión del hub inspeccionada selecciona CRM cuando la consulta contiene términos como “seguimiento” o “solicitud”; no realiza un lookup en cada turno.
+5. Tras verificar los interlocutores, aprovisionar `omni_wa_bindings` con la cuenta y el chat **de Zernio** y `active=true`, y `omni_voice_bindings` con tenant, agente e ID **real de la llamada** y la misma pareja de caso y cuenta. Esto puede ocurrir durante la llamada. No usar el teléfono como sustituto del ID del chat ni tomar un número de cuenta dictado como prueba de identidad.
+6. En el host del sincronizador, montar la SQLite de Voxia en solo lectura (incluido su WAL cuando corresponda). Configurar los `PG*`, `SIP_INGEST_ENABLED=1`, `SIP_VOXIA_TENANT`, `SIP_VOXIA_AGENT`, `SIP_VOXIA_TRUNK` y `SIP_VOXIA_DB`. Usar Node 24 y un cliente `psql`. El usuario PostgreSQL necesita consultar los vínculos de su alcance, bloquear los que sincroniza (`FOR SHARE`, permiso `UPDATE` de al menos una columna de la tabla de vínculos junto con `SELECT`), y los permisos del importador SIP. No concederle acceso a los números o cuentas de otros proyectos.
+
+## Sincronización y comprobación
+
+`node integrations/sip/sync.cjs --once` recorre los vínculos pendientes; `--watch` repite el recorrido cada 10 segundos al terminar una pasada. Registrar el segundo comando con un supervisor que reinicie en caso de fallo. No lee conversaciones de llamadas sin vínculo. Antes de insertar, revalida el vínculo dentro de la transacción. Un replay no sobrescribe la transcripción. Un contador `failed` requiere revisar permisos, fuente y alcance; `pending` incluye llamadas en curso o sin turnos aún disponibles.
+
+Validación del recorrido con fuentes aisladas: `OMNI_E2E_PG=1 node --test test/omni-cross-channel.test.js`. En vivo, confirmar desde el número autorizado: WhatsApp guarda una pregunta, Voxia la recupera en una consulta de seguimiento, al colgar se importa la conversación y un nuevo WhatsApp recupera los turnos. Comprobar por separado que Zernio acepta la respuesta y que llega al teléfono. Una prueba con SQLite y PostgreSQL no demuestra entrega de los proveedores.

@@ -302,3 +302,15 @@ export async function postRereading(caseId: string): Promise<boolean> {
     return false;
   }
 }
+
+export async function loadVoxiaCalls(caseId: string, signal: AbortSignal): Promise<{ enabled: boolean; calls: SipTranscript[] }> {
+  const data = await fetchJson(`/api/cases/${encodeURIComponent(caseId)}/calls`, { signal }) as { enabled: boolean; calls: SipTranscript[] };
+  if (typeof data?.enabled !== 'boolean' || !Array.isArray(data.calls)) throw new Error('Respuesta de voz inválida');
+  return data;
+}
+
+export async function loadChannelMessages(caseId:string,signal:AbortSignal): Promise<CaseEvent[]> {
+  const r=await fetchJson(`/api/cases/${encodeURIComponent(caseId)}/whatsapp`,{signal}) as {messages:CaseEvent[]};
+  if(!Array.isArray(r.messages)) throw new Error('Respuesta de canal inválida');
+  return r.messages;
+}

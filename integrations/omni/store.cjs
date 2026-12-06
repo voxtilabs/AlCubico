@@ -1,0 +1,139 @@
+'use strict';
+
+const MAX_HISTORY_TURNS = 24;
+const MAX_TURN_CHARS = 1000;
+const MAX_BODY_BYTES = 64 * 1024;
+const ISO_WITH_ZONE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/u;
+
+function validId(value) {
+  return typeof value === 'string' && value.trim() !== '' && value.isWellFormed()
+    && Buffer.byteLength(value) <= 256 && !/[\x00-\x1f\x7f]/u.test(value);
+}
+
+function normalizeTime(value) {
+  const ms = value instanceof Date ? value.getTime()
+    : Number.isSafeInteger(value) ? value
+      : typeof value === 'string' && ISO_WITH_ZONE.test(value) ? Date.parse(value) : NaN;
+  if (!(ms >= 0 && ms < 253402300800000)) throw new TypeError('Omni: fecha invalida.');
+  return typeof value === 'string' ? value : new Date(ms).toISOString();
+}
+
+// COPY data is not part of a SQL statement or a psql command. Base64 cannot
+// add delimiters, extra rows or a COPY terminator to stdin.
+function script(input, statement) {
+  const payload = Buffer.from(JSON.stringify(input), 'utf8').toString('base64');
+  return `\\set QUIET 1
+\\set ON_ERROR_STOP on
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SET LOCAL search_path = pg_catalog, pg_temp;
+CREATE TEMP TABLE omni_input (payload text) ON COMMIT DROP;
+COPY pg_temp.omni_input (payload) FROM STDIN;
+${payload}
+\\.
+${statement}
+COMMIT;
+`;
+}
+
+const INPUT = `input AS (
+  SELECT convert_from(decode(payload, 'base64'), 'UTF8')::jsonb AS data
+  FROM pg_temp.omni_input
+)`;
+
+const INSERT_WHATSAPP = `WITH ${INPUT}
+INSERT INTO public.omni_wa_messages
+  (case_id, account_id, source_account, source_chat, source_message, actor, occurred_at, body)
+SELECT b.case_id, b.account_id, b.zernio_account, b.zernio_chat,
+       i.data->>'sourceMessage', i.data->>'actor', (i.data->>'at')::timestamptz, i.data->>'text'
+FROM input AS i JOIN public.omni_wa_bindings AS b
+  ON b.zernio_account = i.data->>'sourceAccount' AND b.zernio_chat = i.data->>'sourceChat'
+WHERE b.active
+ON CONFLICT (source_account, source_chat, source_message) DO NOTHING;`;
+
+// A fresh snapshot after INSERT sees the original row even if it was written
+// by a concurrent delivery that INSERT waited for. Never update on a replay.
+const WHATSAPP_TARGET = `SELECT b.case_id, b.account_id
+FROM input AS i JOIN public.omni_wa_bindings AS b
+  ON b.zernio_account = i.data->>'sourceAccount' AND b.zernio_chat = i.data->>'sourceChat'
+JOIN public.omni_wa_messages AS m
+  ON (m.source_account, m.source_chat, m.source_message, m.case_id, m.account_id) =
+     (b.zernio_account, b.zernio_chat, i.data->>'sourceMessage', b.case_id, b.account_id)
+WHERE b.active`;
+
+const VOICE_TARGET = `SELECT b.case_id, b.account_id
+FROM input AS i JOIN public.omni_voice_bindings AS b
+  ON b.source_tenant = i.data->>'tenant' AND b.source_agent = i.data->>'agent'
+  AND b.source_call = i.data->>'callId'`;
+
+function context(target) {
+  return `WITH ${INPUT}, target AS (${target})
+SELECT jsonb_build_object('caseId', t.case_id, 'accountId', t.account_id, 'history', COALESCE((
+  SELECT jsonb_agg(jsonb_build_object(
+    'channel', channel, 'actor', actor, 'text', body,
+    'at', to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.' ||
+      CASE WHEN extract(microseconds FROM occurred_at)::int % 1000 = 0 THEN 'MS' ELSE 'US' END) || 'Z'
+  ) ORDER BY occurred_at, channel, source_account, source_chat, source_message, turn_number)
+  FROM (
+    (SELECT m.occurred_at, 'whatsapp' AS channel, m.actor, left(m.body, ${MAX_TURN_CHARS}) AS body,
+            m.source_account, m.source_chat, m.source_message, 0::bigint AS turn_number
+     FROM public.omni_wa_messages AS m
+     WHERE (m.case_id, m.account_id) = (t.case_id, t.account_id) AND m.body ~ '[^[:space:]]'
+     ORDER BY m.occurred_at DESC, m.source_account DESC, m.source_chat DESC, m.source_message DESC
+     LIMIT ${MAX_HISTORY_TURNS})
+    UNION ALL
+    SELECT c.occurred_at + turn.offset_seconds::double precision * interval '1 second',
+           'sip', j.value->>'speaker', left(j.value->>'text', ${MAX_TURN_CHARS}),
+           c.source_tenant, c.source_agent, c.source_call, j.ordinality
+    FROM public.sip_case_calls AS c
+    CROSS JOIN LATERAL jsonb_array_elements(c.transcript) WITH ORDINALITY AS j(value, ordinality)
+    CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(j.value->'offsetSeconds') = 'number'
+                                    THEN (j.value->>'offsetSeconds')::numeric END AS offset_seconds) AS turn
+    WHERE (c.case_id, c.account_id) = (t.case_id, t.account_id) AND isfinite(c.occurred_at)
+      AND j.value->>'speaker' IN ('customer', 'agent') AND jsonb_typeof(j.value->'text') = 'string'
+      AND (j.value->>'text') ~ '[^[:space:]]' AND turn.offset_seconds BETWEEN 0 AND 253402300800
+    ORDER BY occurred_at DESC, channel DESC, source_account DESC, source_chat DESC, source_message DESC, turn_number DESC
+    LIMIT ${MAX_HISTORY_TURNS}
+  ) AS recent
+), '[]'::jsonb))
+FROM target AS t;`;
+}
+
+const INBOUND = `${INSERT_WHATSAPP}\n${context(WHATSAPP_TARGET)}`;
+const OUTBOUND = `${INSERT_WHATSAPP}\nWITH ${INPUT} SELECT to_jsonb(EXISTS (${WHATSAPP_TARGET}));`;
+const VOICE_CONTEXT = context(VOICE_TARGET);
+
+// query must send SQL to psql -AtX via stdin, and reject on a failed process
+// without logging SQL, stdout or stderr (all can contain sensitive data).
+function crearStore({ query } = {}) {
+  if (typeof query !== 'function') throw new TypeError('Omni: query requerida.');
+
+  async function run(input, statement) {
+    try {
+      const output = (await query(script(input, statement))).trim();
+      return output === '' ? null : JSON.parse(output);
+    } catch {
+      throw new Error('Omni: consulta a PostgreSQL fallida.');
+    }
+  }
+
+  async function save(event, actor, statement) {
+    const { sourceAccount, sourceChat, sourceMessage, at, text } = event ?? {};
+    if (![sourceAccount, sourceChat, sourceMessage].every(validId) || typeof text !== 'string'
+        || text.includes('\0') || !text.isWellFormed() || Buffer.byteLength(text) > MAX_BODY_BYTES) {
+      throw new TypeError('Omni: mensaje no valido.');
+    }
+    return run({ sourceAccount, sourceChat, sourceMessage, at: normalizeTime(at), text, actor }, statement);
+  }
+
+  return {
+    inbound: (event) => save(event, 'customer', INBOUND),
+    outbound: (event) => save(event, 'agent', OUTBOUND),
+    async voiceContext(call) {
+      const { tenant, agent, callId } = call ?? {};
+      if (![tenant, agent, callId].every(validId)) return null;
+      return run({ tenant, agent, callId }, VOICE_CONTEXT);
+    },
+  };
+}
+
+module.exports = { crearStore };

@@ -1,83 +1,135 @@
-/* Mesón: estilos de la vista de control, separados de la cuenta del cliente. */
-.admin-shell { min-height: 100dvh; line-height: 1.5; }
-.admin-topbar { border-bottom: 1px solid var(--border); background: var(--bg-raised); }
-.admin-topbar-inner, .admin-main { width: min(100%, 1200px); margin-inline: auto; padding-inline: clamp(16px, 4vw, 48px); }
-.admin-topbar-inner { display: flex; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; }
-.admin-brand, .admin-topbar-actions { display: flex; align-items: center; gap: 12px; }
-.admin-brand { font-size: 16px; }
-.admin-brand strong { font-weight: 600; }
-.admin-topbar-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--action-text); font-size: 13px; text-underline-offset: 3px; }
-.admin-main { padding-block: 32px 48px; }
-.admin-intro { margin-bottom: 24px; }
-.admin-intro h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); font-weight: 500; line-height: 1.15; overflow-wrap: anywhere; }
-.admin-intro p { margin: 8px 0 0; color: var(--text-muted); overflow-wrap: anywhere; }
-.admin-meta { color: var(--text-muted); font-size: 13px; }
-.admin-warning { color: var(--warn); }
-.admin-alert { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; padding: 8px 12px; border: 1px solid var(--warn-soft-br); border-radius: var(--radius-control); background: var(--warn-soft); color: var(--warn); }
-.admin-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-.admin-filters { display: flex; flex-wrap: wrap; gap: 4px; }
-.admin-filters button, .admin-secondary { min-height: 44px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-body); font-weight: 500; }
-.admin-filters button { border-color: transparent; background: transparent; }
-.admin-filters button[aria-pressed="true"] { border-color: var(--action-soft-br); background: var(--action-soft); color: var(--action-text); }
-.admin-filters button:not([aria-pressed="true"]):hover, .admin-secondary:hover { background: var(--bg-rest); }
-.admin-search { flex: 0 1 320px; }
-.admin-search input, .admin-reply textarea { width: 100%; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); }
-.admin-search input { min-height: 44px; padding: 8px 12px; }
-.admin-search input::placeholder { color: var(--text-muted); }
-.admin-queue { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-raised); }
-.admin-case-list, .admin-events { margin: 0; padding: 0; list-style: none; }
-.admin-columns, .admin-case-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px; align-items: start; padding-inline: 20px; }
-.admin-columns { padding-block: 12px; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--chrome); color: var(--text-muted); font-size: 13px; }
-.admin-case-list li { border-top: 1px solid var(--border); }
-.admin-case-row { width: 100%; padding-block: 16px; border: 0; background: transparent; color: var(--text-body); text-align: left; }
-.admin-case-row:focus-visible { outline-offset: -3px; }
-.admin-case-row:hover { background: var(--bg); }
-.admin-case-row > svg { align-self: center; color: var(--text-muted); }
-.admin-case-list li:last-child .admin-case-row { border-radius: 0 0 var(--radius-card) var(--radius-card); }
-.admin-cell { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-.admin-cell strong { color: var(--text); font-size: 16px; font-weight: 600; }
-.admin-next > span:not(.sr-only) { color: var(--text); font-weight: 500; }
-.admin-count { margin: 12px 0 0; font-variant-numeric: tabular-nums; }
-.admin-empty { padding: 24px 20px; color: var(--text-body); }
+/* Mesón: bandeja de tres paneles (lista · hilo · ficha), separada de la cuenta del cliente.
+   Escritorio: tres columnas. Tableta: lista + hilo o ficha. Móvil: un panel por vez. */
 
-.admin-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 12px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--action-text); }
-.admin-back:hover { text-decoration: underline; text-underline-offset: 3px; }
-.admin-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; gap: 24px; }
-.admin-reading, .admin-thread { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-raised); overflow-wrap: anywhere; }
-.admin-detail h2 { margin: 0; font-size: 20px; font-weight: 500; }
-.admin-detail p { margin: 4px 0 0; }
-.admin-meter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0 12px; padding: 16px; border-radius: 4px; background: var(--bg-rest); }
-.admin-meter dt { color: var(--text-muted); font-size: 13px; }
-.admin-meter dd { margin: 4px 0 0; font-size: 16px; font-weight: 500; }
-.admin-consumption { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--border); }
-.admin-consumption dd { font-size: 20px; }
-.admin-consumption dd.mono { color: var(--action-text); font-size: 28px; }
-.admin-review { display: grid; justify-items: start; gap: 8px; margin-top: 16px; padding: 12px; border-inline-start: 2px solid var(--warn-soft-br); background: var(--paper); color: var(--paper-ink); }
-.admin-review p { margin: 0; }
-.admin-events { margin-top: 16px; border-top: 1px solid var(--border); }
-.admin-event { margin: 12px 0; padding: 12px 16px; width: fit-content; max-width: 94%; border: 1px solid var(--border); border-radius: var(--radius-card); overflow-wrap: anywhere; }
+#root:has(> .admin-shell) { display: flex; flex-direction: column; height: 100dvh; }
+.admin-shell { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; line-height: 1.5; }
+.admin-topbar { flex: 0 0 auto; border-bottom: 1px solid var(--border); background: var(--bg-raised); }
+.admin-topbar-inner { display: flex; min-height: 56px; align-items: center; justify-content: space-between; gap: 12px; padding-inline: clamp(12px, 3vw, 24px); }
+.admin-brand { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.admin-brand strong { font-weight: 600; }
+.admin-context { color: var(--text-muted); font-size: 12px; }
+.admin-topbar-actions { display: flex; align-items: center; gap: 8px; }
+.admin-main { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.admin-alert { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--warn-soft-br); background: var(--warn-soft); color: var(--warn); }
+.admin-meta { color: var(--text-muted); font-size: 13px; }
+
+/* --- rejilla de tres paneles --- */
+.meson { position: relative; display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(300px, 350px) minmax(0, 1fr) minmax(300px, 360px); }
+.meson-lista, .meson-hilo, .meson-ficha { display: flex; min-width: 0; min-height: 0; flex-direction: column; background: var(--bg-raised); }
+.meson-lista { border-right: 1px solid var(--border); }
+.meson-ficha { border-left: 1px solid var(--border); }
+
+/* --- panel izquierdo: lista compacta de casos --- */
+.meson-list-head { flex: 0 0 auto; padding: 14px 16px 10px; }
+.meson-list-head h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.meson-search { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg); color: var(--text-muted); }
+.meson-search:focus-within { border-color: var(--focus); }
+.meson-search input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; color: var(--text-body); outline: none; }
+.meson-search input::placeholder { color: var(--text-muted); }
+.admin-filters { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 4px; margin: 0 16px 10px; }
+.admin-filters button { min-height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--text-muted); font-weight: 500; font-size: 12px; }
+.admin-filters button[aria-pressed="true"] { border-color: var(--action-soft-br); background: var(--action-soft); color: var(--action-text); }
+.admin-filters button:not([aria-pressed="true"]):hover { background: var(--bg-rest); color: var(--text-body); }
+.meson-list-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.admin-case-list { margin: 0; padding: 0 0 8px; list-style: none; }
+.admin-case-row { display: grid; width: 100%; gap: 3px; padding: 12px 16px; border: 0; border-inline-start: 1px solid transparent; background: transparent; color: var(--text-body); text-align: left; }
+.admin-case-row:hover { background: var(--bg); }
+.admin-case-row:focus-visible { outline-offset: -3px; }
+.row-active, .row-active:hover { border-inline-start-color: var(--action-text); background: var(--action-soft); }
+.row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.row-top strong { color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.row-top time { flex: 0 0 auto; color: var(--text-muted); font-size: 12px; }
+.row-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; color: var(--text-body); font-size: 12px; }
+.row-meta { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.row-tags { display: flex; gap: 6px; margin-top: 2px; }
+.row-state { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.row-state-warn { border-color: var(--warn-soft-br); background: var(--warn-soft); color: var(--warn); }
+.meson-empty { padding: 24px 16px; color: var(--text-body); }
+.meson-list-foot { flex: 0 0 auto; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+
+/* --- controles de retorno y de acceso a la ficha (ocultos en escritorio) --- */
+.meson-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: 0 0 auto; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--action-text); font-size: 13px; }
+.meson-back:hover { background: var(--bg-rest); }
+.meson-ficha-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: 0 0 auto; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-body); font-size: 13px; }
+.meson-ficha-btn:hover { background: var(--bg-rest); }
+
+/* --- panel central: hilo del caso --- */
+.hilo-head { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.hilo-person { flex: 1; min-width: 0; }
+.hilo-person h2 { margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hilo-person p { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meson-traffic { flex: 0 0 auto; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--chrome); }
+.admin-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; }
+.hilo-empty-events { padding: 16px 4px; }
+.panel-empty { display: grid; flex: 1; align-content: center; gap: 4px; padding: 24px; }
+.panel-empty h2 { margin: 0; font-size: 16px; font-weight: 600; }
+
+/* --- eventos del hilo (un único hilo por caso) --- */
+.admin-events { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.admin-event { margin: 0; padding: 10px 12px; width: fit-content; max-width: 88%; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg); overflow-wrap: anywhere; }
 .admin-event[data-actor="agent"] { margin-left: auto; background: var(--bg-rest); }
-.admin-event[data-channel="internal"] { width: 100%; max-width: none; border: 0; border-inline-start: 2px solid var(--border-strong); border-radius: 0; color: var(--text-muted); }
 .admin-event-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--text-muted); font-size: 12px; }
 .admin-event-meta strong { color: var(--text); font-weight: 600; }
-.admin-event p { color: var(--text-body); white-space: pre-wrap; }
-.admin-reply { margin-top: 16px; }
-.admin-reply form { display: grid; gap: 8px; }
-.admin-reply textarea { min-height: 80px; padding: 8px 12px; resize: vertical; }
-.admin-reply-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.admin-reply .send-button { padding-inline: 12px; font-size: 14px; }
-.admin-reply .send-button:hover:enabled { background: var(--action-hover); }
-.admin-reply [role="status"]:not(:empty) { margin-top: 8px; }
+.admin-event p { margin: 4px 0 0; color: var(--text-body); white-space: pre-wrap; }
 
+/* --- redactor manual del hilo --- */
+.admin-reply { flex: 0 0 auto; border-top: 1px solid var(--border); padding: 12px 16px; }
+.admin-reply form { display: grid; gap: 8px; }
+.admin-reply label { color: var(--text-muted); font-size: 12px; }
+.admin-reply textarea { width: 100%; min-height: 72px; padding: 8px 12px; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); }
+.admin-reply-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-secondary { min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-body); font-weight: 500; }
+.admin-secondary:hover { background: var(--bg-rest); }
+.admin-reply .send-button { padding-inline: 12px; font-size: 13px; }
+.admin-reply .send-button:hover:enabled { background: var(--action-hover); }
+
+/* --- panel derecho: ficha del caso --- */
+.ficha-head { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.ficha-title { min-width: 0; }
+.ficha-title p { margin: 2px 0 0; }
+.ficha-title h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.ficha-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ficha-scroll .detail-section { border-bottom: 1px solid var(--border); }
+.ficha-scroll .detail-section:last-child { border-bottom: 0; }
+.ficha-scroll h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ficha-kv { display: grid; gap: 10px; margin: 0; }
+.ficha-kv div { display: grid; gap: 2px; }
+.ficha-kv dt { color: var(--text-muted); font-size: 12px; }
+.ficha-kv dd { margin: 0; color: var(--text-body); font-size: 13px; overflow-wrap: anywhere; }
+.ficha-scroll .evidence-line small { display: block; color: var(--text-muted); }
+.ficha-scroll .reading-comparison strong { overflow-wrap: anywhere; }
+.ficha-action { margin-top: 12px; }
+
+/* --- rangos --- */
+@media (min-width: 1081px) {
+  .meson-back, .meson-ficha-btn { display: none; }
+}
+
+/* Tableta: la ficha reemplaza al hilo sin ocultar la lista. */
+@media (max-width: 1080px) {
+  .meson { grid-template-columns: minmax(280px, 320px) minmax(0, 1fr); }
+  .meson-ficha, .meson-hilo .meson-back { display: none; }
+  .meson[data-panel="ficha"] .meson-hilo { display: none; }
+  .meson[data-panel="ficha"] .meson-ficha { display: flex; border-left: 0; }
+}
+
+/* Móvil: un panel por vez, con retorno explícito. */
 @media (max-width: 720px) {
-  .admin-main { padding-block: 24px 32px; }
-  .admin-detail { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .admin-search { flex-basis: 100%; }
-  .admin-columns { display: none; }
-  .admin-case-list li:first-child { border-top: 0; }
-  .admin-case-list li:first-child .admin-case-row { border-start-start-radius: var(--radius-card); border-start-end-radius: var(--radius-card); }
-  .admin-case-row { grid-template-columns: minmax(0, 1fr) 16px; gap: 8px 12px; padding-inline: 16px; }
-  .admin-case-row > svg { grid-column: 2; grid-row: 1 / 4; }
-  .admin-case-row > .admin-cell { grid-column: 1; }
-  .admin-reading, .admin-thread { padding: 16px; }
+  .admin-topbar-inner { min-height: 52px; }
+  .meson { display: block; }
+  .meson-lista, .meson-hilo, .meson-ficha { position: absolute; inset: 0; display: none; }
+  .meson[data-panel="lista"] .meson-lista { display: flex; }
+  .meson[data-panel="hilo"] .meson-hilo { display: flex; }
+  .meson[data-panel="ficha"] .meson-ficha { display: flex; border: 0; }
+  .meson-list-head { padding: 10px 12px 8px; }
+  .meson-search { margin: 0 12px 8px; }
+  .admin-filters { margin: 0 12px 8px; }
+  .admin-filters button, .meson-search input, .meson-back, .meson-ficha-btn, .admin-secondary { min-height: 44px; }
+  .meson-hilo .meson-back { display: inline-flex; }
+  .admin-case-row { padding: 10px 12px; }
+  .hilo-head { padding: 6px 8px; }
+  .admin-thread { padding: 12px; }
+  .admin-reply { padding: 10px 12px; }
+  .admin-event { max-width: 92%; }
+  .ficha-head { padding: 6px 8px; }
 }

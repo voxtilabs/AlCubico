@@ -309,6 +309,11 @@ const CASE_PATH = /^\/api\/cases\/(C-[0-9]{6}-[0-9]{6})\/(messages|reply|request
 const ACCOUNT_PATH = /^\/api\/accounts\/(WX-[0-9]{6})$/;
 
 const { authenticate }: typeof import('./auth-gate.mts') = require('./auth-gate.mts');
+const omniRoutes = process.env.ALCUBICO_OMNI_ENABLED === '1' ? require('./integrations/omni/routes.cjs').makeOmniRoutes({
+  env: process.env, send: sendJson,
+  query: (sql: string) => new Promise<string>((resolve,reject) => queryStdin(sql,(err,out)=>err?reject(err):resolve(out))),
+  readBody: (req: IncomingMessage) => new Promise<unknown>((resolve,reject)=>readBody(req,(err,data)=>err?reject(err):resolve(data))),
+}) : null;
 const server = http.createServer(async (req, res) => {
   let pathname;
   try {
@@ -322,6 +327,10 @@ const server = http.createServer(async (req, res) => {
     return query('SELECT 1', (err, _out) => (err ? sendError(res, err) : sendJson(res, 200, { ok: true, db: 'up' })));
   }
 
+  if (pathname.startsWith('/api/omni/')) {
+    if (omniRoutes && await omniRoutes(req,res,pathname)) return;
+    return sendJson(res,404,{error:'not_found'});
+  }
   if (!pathname.startsWith('/api/')) return serveStatic(req, res, pathname);
   let principal;
   try { principal = await authenticate(req, res, pathname, sendJson); }
@@ -344,6 +353,31 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/cases' && req.method === 'GET') {
     if (principal.role !== 'admin') return forbidden();
     return fetchCases((err, casos) => (err ? sendError(res, err) : sendJson(res, 200, { cases: casos })));
+  }
+
+  const waMatch = /^\/api\/cases\/(C-[0-9]{6}-[0-9]{6})\/whatsapp$/.exec(pathname);
+  if (waMatch && req.method === 'GET') {
+    if (principal.role !== 'admin') return forbidden();
+    if (!omniRoutes) return sendJson(res,200,{messages:[]});
+    const sql = `SELECT json_build_object('id', concat('wa:',md5(jsonb_build_array(w.source_account,w.source_chat,w.source_message)::text)),
+      'at',w.occurred_at,'channel','whatsapp','kind','message','actor',w.actor,'note',w.body)::text
+      FROM public.omni_wa_messages w JOIN public.cases c ON c.case_id=w.case_id AND c.account_id=w.account_id
+      WHERE c.case_id=${sqlQuote(waMatch[1])} ORDER BY w.occurred_at DESC,w.source_message LIMIT 60`;
+    return query(sql,(err,out)=>{if(err)return sendError(res,err);try{sendJson(res,200,{messages:out.trim()?out.trim().split('\n').map(line=>JSON.parse(line)):[]});}catch{return sendError(res,httpError(500,'Registro de canal inválido'));}});
+  }
+  const voiceMatch = /^\/api\/cases\/(C-[0-9]{6}-[0-9]{6})\/calls$/.exec(pathname);
+  if (voiceMatch && req.method === 'GET') {
+    if (principal.role !== 'admin') return forbidden();
+    if (process.env.ALCUBICO_SIP_ENABLED !== '1') return sendJson(res, 200, { enabled: false, calls: [] });
+    const sql = `SELECT json_build_object('id', concat('voxia:',s.source_call), 'at', s.occurred_at,
+      'channel','sip','kind','transcript','turns',s.transcript)::text
+      FROM sip_case_calls s JOIN cases c ON c.case_id = s.case_id AND c.account_id = s.account_id
+      WHERE c.case_id = ${sqlQuote(voiceMatch[1])} ORDER BY s.occurred_at DESC, s.source_call LIMIT 10`;
+    return query(sql, (err, out) => {
+      if (err) return sendError(res, err);
+      try { sendJson(res, 200, { enabled: true, calls: out.trim() ? out.trim().split('\n').map(line => JSON.parse(line)) : [] }); }
+      catch { sendError(res, httpError(500, 'Registro de voz inválido')); }
+    });
   }
 
   const caseMatch = CASE_PATH.exec(pathname);

@@ -1,40 +1,14 @@
 'use strict';
 
+/** WaterX — agente de atención con Vercel AI SDK y LiteLLM. */
+import type { AssistantContent, JSONSchema7, ModelMessage, ToolResultPart, ToolSet } from 'ai';
 
-/**
- * WaterX — agente de atención con Mistral (function-calling).
- *
- * Decisión de migración a TypeScript (rama ts-b-bandeja):
- * - Se mantiene `module.exports` y `require` (CommonJS) para no romper a los
- *   otros módulos de `lib/` y a los agentes que migran en paralelo. Node 24
- *   ejecuta `.ts` nativamente (type-stripping): los tipos no agregan runtime.
- * - La firma exportada NO cambia (`crearAgente`, `TOOLS`, `ejecutarTool`,
- *   `consultarLectura`, `consultarCargo`, `abrirCaso`, `agregarNota`,
- *   `NOMBRES_TOOLS`, `MAX_ITERACIONES`).
- * - `require('./cargo.ts')` conserva CommonJS sobre el modulo ya migrado.
- * - Solo `export type` (se borra en runtime); NADA de `enum` (uniones de
- *   strings).
- * - La apiKey NO se hardcodea: se inyecta por `deps.apiKey` (se conserva).
- *
- * Módulo CommonJS, sin dependencias externas: usa el `fetch` global si está
- * disponible (Node 18+) y recibe `fetchImpl` inyectable para pruebas.
- *
- * Principios duros:
- * - NUNCA inventar montos. El texto final se arma solo con resultados de tools.
- * - Las tools locales son puras/sin red; `ejecutarTool` es la capa testeable.
- * - Si el modelo pide una tool fuera de TOOLS, no se ejecuta: error controlado.
- *
- * Las demostraciones de datos viven en:
- * - lib/ingesta.js  → lecturas por cuenta (evidence.legible).
- * - lib/cargo.js    → cálculo de cargo (CLP enteros) a partir de 2 lecturas.
- * - lib/caso.js     → casos/notas (uno por accountId + subject).
- * - lib/bandeja.js  → (otra rama) no se importa aquí; se inyecta como dep.
- */
-
+const { APICallError, InvalidResponseDataError, generateText, jsonSchema, tool } = require('ai') as typeof import('ai');
+const { createOpenAICompatible } = require('@ai-sdk/openai-compatible') as typeof import('@ai-sdk/openai-compatible');
 const { calcularCargo } = require('./cargo.ts');
 
 /** Catálogo de tools (contrato OpenAPI/Mistral). No se duplica a mano. */
-const TOOLS = require('../contracts/mistral-tools.json');
+const TOOLS: Tool[] = require('../contracts/mistral-tools.json');
 
 /** Una tool en formato function-calling (subconjunto del contrato Mistral). */
 export type Tool = {
@@ -120,7 +94,15 @@ export type Agente = {
 
 /** Nombres permitidos, derivados del contrato (defensa en profundidad). */
 const NOMBRES_TOOLS = new Set(
-  (TOOLS as Tool[]).map((t) => (t && t.function ? t.function.name : undefined)).filter(Boolean)
+  TOOLS.map(({ function: { name } }) => name)
+);
+
+// Sin execute: el agente conserva el orden y manejo de errores de sus tools.
+const TOOLS_SDK: ToolSet = Object.fromEntries(
+  TOOLS.map(({ function: { name, description, parameters } }) => [name, tool({
+    description,
+    inputSchema: jsonSchema((parameters ?? { type: 'object' }) as JSONSchema7)
+  })])
 );
 
 /** Máximo de llamadas al modelo por respuesta (1 tool-loop = 1 iteración). */
@@ -129,6 +111,7 @@ const MAX_ITERACIONES = 3;
 /** Instrucción de sistema: el agente no estima montos, solo reporta tools. */
 const SYSTEM_PROMPT =
   'Sos el agente de atención de AlCubico. Respondés en español, breve y claro. ' +
+  'Conversás en texto libre, sin botones, menús ni palabras clave obligatorias. ' +
   'Usás las herramientas disponibles para obtener datos reales de la cuenta. ' +
   'NUNCA inventes ni estimes montos, consumos, fechas ni estados: si una ' +
   'herramienta no devuelve el dato, decí que no está disponible o que el cargo ' +
@@ -173,23 +156,36 @@ function resolverTarifa(deps: DepsAgente, accountId?: string): number | undefine
   return undefined; // cargo.calcularCargo -> tarifa_invalida (nunca inventa)
 }
 
-/**
- * Parsea los argumentos de un tool_call. Acepta string JSON o el objeto ya
- * presente; ante JSON inválido devuelve {} (la tool decide qué falta).
- */
-function parsearArgumentos(toolCall: ToolCall | undefined): ArgsTool {
-  const raw = toolCall && toolCall.function ? toolCall.function.arguments : undefined;
-  if (raw === undefined || raw === null || raw === '') return {};
-  if (esObjeto(raw)) return raw;
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return esObjeto(parsed) ? parsed : {};
-    } catch (_e) {
-      return {};
+function resultadoMensaje(toolCallId: string, toolName: string, value: string): ToolResultPart {
+  return {
+    type: 'tool-result', toolCallId, toolName,
+    output: { type: 'text', value },
+    ...(toolName ? { providerOptions: { openaiCompatible: { name: toolName } } } : {})
+  };
+}
+
+/** Adapta el historial público, que sigue usando mensajes Mistral/OpenAI. */
+function convertirMensaje({ role, content, tool_calls, tool_call_id, name }: MensajeMistral): ModelMessage {
+  switch (role) {
+    case 'system':
+    case 'user':
+      return { role, content: content ?? '' };
+    case 'assistant': {
+      const partes: AssistantContent = [];
+      if (content) partes.push({ type: 'text', text: content });
+      for (const llamada of tool_calls ?? []) {
+        partes.push({
+          type: 'tool-call',
+          toolCallId: llamada.id ?? '',
+          toolName: llamada.function?.name ?? '',
+          input: llamada.function?.arguments ?? {}
+        });
+      }
+      return { role, content: partes };
     }
+    case 'tool':
+      return { role, content: [resultadoMensaje(tool_call_id ?? '', name ?? '', content ?? '')] };
   }
-  return {};
 }
 
 // ---------------------------------------------------------------------------
@@ -315,21 +311,13 @@ function ejecutarTool(nombre: unknown, args: ArgsTool | undefined, deps: DepsAge
 // Agente
 // ---------------------------------------------------------------------------
 
-/**
- * Crea el agente de Mistral con function-calling.
- *
- * deps.apiKey se inyecta (NUNCA se hardcodea); deps.fetchImpl es inyectable
- * (default global fetch).
- */
+/** Crea el agente. El transporte de IA se configura explícitamente por deps. */
 function crearAgente(deps?: DepsAgente): Agente {
   const d = deps || {};
-  const modelo = d.modelo || 'mistral-small-latest';
-  const baseUrl = String(d.baseUrl || 'https://api.mistral.ai/v1').replace(/\/+$/, '');
-  const apiKey = d.apiKey;
-  const fetchImpl = typeof d.fetchImpl === 'function'
-    ? d.fetchImpl
-    : (typeof fetch === 'function' ? fetch : null);
-  const url = baseUrl + '/chat/completions';
+  const baseURL = d.baseUrl?.trim().replace(/\/+$/, '');
+  const modelo = baseURL && createOpenAICompatible({
+    name: 'litellm', baseURL, apiKey: d.apiKey, fetch: d.fetchImpl
+  }).chatModel(d.modelo || 'deepseek');
 
   /** Arma messages a partir del mensaje del usuario + contexto opcional. */
   function armarMensajes(mensaje: unknown, contexto: unknown): MensajeMistral[] {
@@ -350,85 +338,61 @@ function crearAgente(deps?: DepsAgente): Agente {
     return messages;
   }
 
-  /** POST {baseUrl}/chat/completions con {model, messages, tools, tool_choice}. */
-  async function llamarModelo(messages: MensajeMistral[]): Promise<unknown> {
-    if (!fetchImpl) {
+  async function llamarModelo(messages: ModelMessage[]) {
+    if (!modelo) {
+      throw crearError('litellm_sin_base_url', 'agente: configura deps.baseUrl para LiteLLM');
+    }
+    if (typeof d.fetchImpl !== 'function' && typeof fetch !== 'function') {
       throw crearError('sin_fetch', 'agente: no hay fetch disponible');
     }
-    let res;
     try {
-      res = await fetchImpl(url, {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + (apiKey === undefined ? '' : apiKey),
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ model: modelo, messages, tools: TOOLS, tool_choice: 'auto' })
+      return await generateText({
+        model: modelo,
+        messages,
+        allowSystemInMessages: true, // Conserva el contexto de sistema provisto por el llamador.
+        tools: TOOLS_SDK,
+        toolChoice: 'auto',
+        maxRetries: 0
       });
     } catch (e) {
-      throw crearError('mistral_red', 'mistral_red: ' + (e && (e as Error).message ? (e as Error).message : String(e)));
+      if (InvalidResponseDataError.isInstance(e) && esObjeto(e.data) &&
+          Array.isArray(e.data.choices) && e.data.choices.length === 0) return null;
+      // Códigos públicos históricos; no exponer cuerpos ni causas del proveedor.
+      if (APICallError.isInstance(e) && e.statusCode !== undefined) {
+        throw crearError('mistral_http', `mistral_http: HTTP ${e.statusCode}`);
+      }
+      throw crearError('mistral_red', 'mistral_red: fallo al consultar LiteLLM');
     }
-    if (!res || res.ok === false) {
-      throw crearError('mistral_http', 'mistral_http: HTTP ' + (res ? res.status : 'sin respuesta'));
-    }
-    if (typeof res.json === 'function') {
-      return res.json();
-    }
-    return res;
   }
 
-  function extraerMensaje(data: unknown): MensajeMistral | null {
-    if (!data || !Array.isArray((data as { choices?: unknown }).choices) || (data as { choices: unknown[] }).choices.length === 0) return null;
-    const choice = (data as { choices: { message?: MensajeMistral; delta?: MensajeMistral }[] }).choices[0];
-    return choice.message || choice.delta || null;
-  }
-
-  /**
-   * Responde a un mensaje usando Mistral + tools locales.
-   */
   async function responder(mensaje?: unknown, contexto?: unknown): Promise<ResultadoResponder> {
-    const messages = armarMensajes(mensaje, contexto);
+    const messages = armarMensajes(mensaje, contexto).map(convertirMensaje);
     const toolsUsadas: string[] = [];
     let texto = '';
     let iteraciones = 0;
 
     while (iteraciones < MAX_ITERACIONES) {
       iteraciones += 1;
-      const data = await llamarModelo(messages);
-      const msg = extraerMensaje(data);
+      const paso = await llamarModelo(messages);
+      if (!paso) break;
 
-      if (!msg) {
-        texto = '';
+      if (paso.toolCalls.length === 0) {
+        texto = paso.text;
         break;
       }
 
-      const toolCalls: ToolCall[] = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-
-      if (toolCalls.length === 0) {
-        // Texto directo: se devuelve sin ejecutar tools.
-        texto = msg.content === undefined || msg.content === null ? '' : String(msg.content);
-        break;
-      }
-
-      // El modelo pidió tools: registrar el mensaje del assistant y ejecutar.
-      messages.push({
-        role: 'assistant',
-        content: msg.content === undefined || msg.content === null ? null : msg.content,
-        tool_calls: toolCalls
-      });
-
-      for (const tc of toolCalls) {
-        const nombre = tc && tc.function ? tc.function.name : undefined;
-        const args = parsearArgumentos(tc);
+      // Solo el mensaje del modelo: las salidas de tools se generan aquí, no en el SDK.
+      messages.push(...paso.response.messages.filter(({ role }) => role === 'assistant'));
+      const resultados: ToolResultPart[] = [];
+      for (const { toolName: nombre, toolCallId, input } of paso.toolCalls) {
         let resultado: ResultadoTool;
 
         if (!NOMBRES_TOOLS.has(nombre)) {
-          // Seguridad: tool fuera del contrato → no se ejecuta.
-          resultado = { error: 'tool_no_permitida', nombre: nombre === undefined ? null : String(nombre) };
+          resultado = { error: 'tool_no_permitida', nombre };
         } else {
-          toolsUsadas.push(nombre as string);
+          toolsUsadas.push(nombre);
           try {
-            resultado = ejecutarTool(nombre, args, d);
+            resultado = ejecutarTool(nombre, esObjeto(input) ? input : {}, d);
           } catch (e) {
             resultado = {
               error: (e && (e as ErrorConCodigo).code) ? (e as ErrorConCodigo).code : 'error',
@@ -437,14 +401,9 @@ function crearAgente(deps?: DepsAgente): Agente {
           }
         }
 
-        messages.push({
-          role: 'tool',
-          tool_call_id: tc && tc.id !== undefined ? tc.id : undefined,
-          name: nombre,
-          content: serializar(resultado)
-        });
+        resultados.push(resultadoMensaje(toolCallId, nombre, serializar(resultado)));
       }
-      // Vuelve a llamar al modelo con los resultados de las tools.
+      messages.push({ role: 'tool', content: resultados });
     }
 
     return { texto, toolsUsadas, iteraciones };

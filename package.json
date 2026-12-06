@@ -18,9 +18,11 @@
     "demo": "node scripts/demo-db.cjs start && node server.cjs"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.96",
+    "ai": "6.0.343",
+    "lucide-react": "^0.468.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "lucide-react": "^0.468.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

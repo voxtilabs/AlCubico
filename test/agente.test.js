@@ -7,54 +7,35 @@ const CONTRATO = require('../contracts/mistral-tools.json');
 const { crearIngesta } = require('../lib/ingesta.ts');
 
 // Clave FALSA, sintética como el resto de los fixtures: jamás un secreto real.
-const API_KEY = 'FAKE-clave-mistral-solo-para-tests';
-const URL_CHAT = 'https://api.mistral.ai/v1/chat/completions';
+const API_KEY = 'FAKE-clave-litellm-solo-para-tests';
+const BASE_URL = 'http://127.0.0.1:1/v1';
+const URL_CHAT = BASE_URL + '/chat/completions';
 const NOMBRES_EN_ORDEN = ['consultar_lectura', 'consultar_cargo', 'abrir_caso', 'agregar_nota'];
 
 // ---------------------------------------------------------------------------
 // Fakes
 // ---------------------------------------------------------------------------
 
-/** Respuesta Mistral (OpenAI-compatible) con texto directo y sin tool_calls. */
+function respChat(message, finish_reason) {
+  return { respuesta: Response.json({
+    choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason }]
+  }) };
+}
+
 function respTexto(texto) {
-  return {
-    respuesta: {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        choices: [{ index: 0, message: { role: 'assistant', content: texto } }]
-      })
-    }
-  };
+  return respChat({ content: texto }, 'stop');
 }
 
-/** Respuesta Mistral con un tool_call de function-calling. */
+function toolCall(nombre, args, id = 'call_1') {
+  return { id, type: 'function', function: { name: nombre, arguments: JSON.stringify(args) } };
+}
+
 function respToolCall(nombre, args, id) {
-  return {
-    respuesta: {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        choices: [{
-          index: 0,
-          message: {
-            role: 'assistant',
-            content: null,
-            tool_calls: [{
-              id: id || 'call_1',
-              type: 'function',
-              function: { name: nombre, arguments: JSON.stringify(args) }
-            }]
-          }
-        }]
-      })
-    }
-  };
+  return respChat({ content: null, tool_calls: [toolCall(nombre, args, id)] }, 'tool_calls');
 }
 
-/** Respuesta HTTP de error (ok:false), p.ej. 500. */
 function respHttpError(status) {
-  return { respuesta: { ok: false, status, json: async () => ({}) } };
+  return { respuesta: Response.json({ error: { message: API_KEY } }, { status }) };
 }
 
 /**
@@ -141,7 +122,7 @@ test('agente: TOOLS tiene 4 herramientas y coincide con contracts/mistral-tools.
   assert.deepEqual(TOOLS, CONTRATO);
   assert.deepEqual(TOOLS.map((t) => t.function.name), NOMBRES_EN_ORDEN);
   // El agente instanciado expone el MISMO contrato.
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl: crearFetchFake([respTexto('x')]).fetchImpl });
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl: crearFetchFake([respTexto('x')]).fetchImpl });
   assert.deepEqual(agente.TOOLS, CONTRATO);
   // Nombres permitidos derivados del contrato (defensa en profundidad).
   assert.equal(NOMBRES_TOOLS.size, 4);
@@ -155,7 +136,7 @@ test('agente: TOOLS tiene 4 herramientas y coincide con contracts/mistral-tools.
 test('agente: respuesta de texto directo devuelve {texto, toolsUsadas:[], iteraciones:1} y no llama tools', async () => {
   const ingesta = crearIngestaFake({ 'WX-000001': [] });
   const { fetchImpl, llamadas } = crearFetchFake([respTexto('¡Hola! Soy el agente de WaterX.')]);
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl, ingesta });
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta });
 
   const res = await agente.responder('hola');
 
@@ -171,18 +152,20 @@ test('agente: respuesta de texto directo devuelve {texto, toolsUsadas:[], iterac
 test('agente: el request lleva Authorization Bearer, model correcto, tool_choice auto y las tools del contrato', async () => {
   const ingesta = crearIngestaFake({});
   const def = crearFetchFake([respTexto('ok')]);
-  await crearAgente({ apiKey: API_KEY, fetchImpl: def.fetchImpl, ingesta }).responder('hola');
+  await crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl: def.fetchImpl, ingesta }).responder('hola');
 
   assert.equal(def.llamadas.length, 1);
   const req = def.llamadas[0];
   assert.equal(req.url, URL_CHAT);
   assert.equal(req.init.method, 'POST');
-  assert.equal(req.init.headers['Authorization'], 'Bearer ' + API_KEY);
-  assert.equal(req.init.headers['Content-Type'], 'application/json');
-  assert.equal(req.body.model, 'mistral-small-latest', 'modelo por defecto');
+  const headers = new Headers(req.init.headers);
+  assert.equal(headers.get('authorization'), 'Bearer ' + API_KEY);
+  assert.equal(headers.get('content-type'), 'application/json');
+  assert.equal(req.body.model, 'deepseek', 'alias por defecto de LiteLLM');
   assert.equal(req.body.tool_choice, 'auto');
   assert.deepEqual(req.body.tools, CONTRATO, 'las tools del request son las del contrato');
   assert.equal(req.body.messages[0].role, 'system');
+  assert.match(req.body.messages[0].content, /texto libre, sin botones, menús ni palabras clave/);
   assert.deepEqual(req.body.messages[req.body.messages.length - 1], { role: 'user', content: 'hola' });
 
   // Modelo inyectado (no hardcodeado) y baseUrl con slash final normalizada.
@@ -190,12 +173,41 @@ test('agente: el request lleva Authorization Bearer, model correcto, tool_choice
   await crearAgente({
     apiKey: API_KEY,
     modelo: 'mistral-micro-test',
-    baseUrl: 'https://fake-mistral.test/v1/',
+    baseUrl: BASE_URL + '///',
     fetchImpl: custom.fetchImpl,
     ingesta
   }).responder('hola');
-  assert.equal(custom.llamadas[0].url, 'https://fake-mistral.test/v1/chat/completions');
+  assert.equal(custom.llamadas[0].url, URL_CHAT);
   assert.equal(custom.llamadas[0].body.model, 'mistral-micro-test');
+});
+
+test('agente: sin baseUrl no hay fallback ni petición; las tools locales siguen disponibles', async () => {
+  const { fetchImpl, llamadas } = crearFetchFake([]);
+  const agente = crearAgente({ fetchImpl });
+
+  assert.deepEqual(agente.consultar_lectura('WX-000001'), { error: 'sin_lecturas' });
+  await assert.rejects(() => agente.responder('hola'), { code: 'litellm_sin_base_url' });
+  assert.equal(llamadas.length, 0);
+});
+
+test('agente: conserva el contexto de sistema y el historial con tools sin reejecutarlas', async () => {
+  const { fetchImpl, llamadas } = crearFetchFake([respTexto('ok'), respTexto('ok'), respTexto('ok')]);
+  const agente = crearAgente({ baseUrl: BASE_URL, fetchImpl });
+  const history = [
+    { role: 'user', content: 'consulta previa' },
+    { role: 'assistant', content: null, tool_calls: [toolCall('consultar_lectura', {}, 'call_previa')] },
+    { role: 'tool', content: '{}', name: 'consultar_lectura', tool_call_id: 'call_previa' }
+  ];
+  for (const contexto of ['contexto de sistema', history, { messages: history, sistema: 'contexto de sistema' }]) {
+    assert.deepEqual(await agente.responder(42, contexto), { texto: 'ok', toolsUsadas: [], iteraciones: 1 });
+  }
+
+  const sistema = { role: 'system', content: 'contexto de sistema' };
+  const nuevo = { role: 'user', content: '42' };
+  assert.deepEqual(llamadas[0].body.messages.slice(1), [sistema, nuevo]);
+  assert.deepEqual(llamadas[1].body.messages.slice(1), [...history, nuevo]);
+  assert.deepEqual(llamadas[2].body.messages.slice(1), [...history, sistema, nuevo]);
+  assert.equal(new Headers(llamadas[0].init.headers).has('authorization'), false);
 });
 
 test('agente: la apiKey viaja SOLO en el header (nunca en url, body ni resultado)', async () => {
@@ -204,7 +216,7 @@ test('agente: la apiKey viaja SOLO en el header (nunca en url, body ni resultado
     respToolCall('consultar_lectura', { accountId: 'WX-000001' }, 'call_1'),
     respTexto('Tu última lectura es 150 m3.')
   ]);
-  const res = await crearAgente({ apiKey: API_KEY, fetchImpl, ingesta }).responder('mi lectura');
+  const res = await crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta }).responder('mi lectura');
 
   for (const req of llamadas) {
     assert.ok(!req.url.includes(API_KEY), 'la apiKey no va en la URL');
@@ -223,7 +235,7 @@ test('agente: tool_call consultar_lectura se ejecuta, el resultado vuelve al mod
     respToolCall('consultar_lectura', { accountId: 'WX-000001' }, 'call_1'),
     respTexto('Tu última lectura es 150 m3.')
   ]);
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl, ingesta });
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta });
 
   const res = await agente.responder('¿cuál es mi última lectura?');
 
@@ -252,7 +264,7 @@ test('agente: tool fuera del contrato NO se ejecuta en el loop (devuelve tool_no
     respToolCall('tool_inventada', { accountId: 'WX-000001' }, 'call_x'),
     respTexto('No tengo disponible esa consulta.')
   ]);
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl, ingesta, casos });
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta, casos });
 
   const res = await agente.responder('consultame cualquier cosa');
 
@@ -263,6 +275,57 @@ test('agente: tool fuera del contrato NO se ejecuta en el loop (devuelve tool_no
   assert.equal(casos.llamadas.abrir.length, 0, 'no se abrió ningún caso');
   const msgTool = llamadas[1].body.messages.find((m) => m.role === 'tool');
   assert.deepEqual(JSON.parse(msgTool.content), { error: 'tool_no_permitida', nombre: 'tool_inventada' });
+});
+
+test('agente: ejecuta tools del mismo turno en orden y devuelve el error de dominio', async () => {
+  const casos = crearCasosFake();
+  const { fetchImpl, llamadas } = crearFetchFake([
+    respChat({ content: 'Voy a revisar.', tool_calls: [
+      toolCall('abrir_caso', { accountId: 'WX-000001', subject: 'Lectura', canal: 'whatsapp' }, 'call_abrir'),
+      toolCall('agregar_nota', { caseId: 'C-202612-000001', nota: 'Consulta', canal: 'whatsapp' }, 'call_nota')
+    ] }, 'tool_calls'),
+    respTexto('Caso abierto, sin nota.')
+  ]);
+  const orden = [];
+  const agente = crearAgente({ baseUrl: BASE_URL, fetchImpl, casos: {
+    abrir(payload) {
+      orden.push('abrir');
+      return casos.abrir(payload);
+    },
+    agregarNota() {
+      orden.push('nota');
+      throw Object.assign(new Error('Caso rechazado'), { code: 'no_existe' });
+    }
+  } });
+
+  assert.deepEqual(await agente.responder('Abre un reclamo y anota mi consulta.'), {
+    texto: 'Caso abierto, sin nota.', toolsUsadas: ['abrir_caso', 'agregar_nota'], iteraciones: 2
+  });
+  assert.deepEqual(orden, ['abrir', 'nota']);
+  const [assistant, abrir, nota] = llamadas[1].body.messages.slice(2);
+  assert.equal(assistant.content, 'Voy a revisar.');
+  assert.deepEqual(assistant.tool_calls.map(({ id }) => id), ['call_abrir', 'call_nota']);
+  assert.equal(abrir.tool_call_id, 'call_abrir');
+  assert.deepEqual(JSON.parse(abrir.content), { ok: true, caseId: 'C-202612-000001', status: 'open' });
+  assert.equal(nota.tool_call_id, 'call_nota');
+  assert.deepEqual(JSON.parse(nota.content), { error: 'no_existe', message: 'Caso rechazado' });
+});
+
+test('agente: argumentos JSON defectuosos conservan el comportamiento de ejecutar con {}', async () => {
+  const ingesta = crearIngestaFake({});
+  const llamada = toolCall('consultar_lectura', {});
+  llamada.function.arguments = '{incompleto';
+  const { fetchImpl, llamadas } = crearFetchFake([
+    respChat({ content: null, tool_calls: [llamada] }, 'tool_calls'),
+    respTexto('Sin lecturas.')
+  ]);
+  const agente = crearAgente({ baseUrl: BASE_URL, fetchImpl, ingesta });
+
+  assert.deepEqual(await agente.responder('¿Mi lectura?'), {
+    texto: 'Sin lecturas.', toolsUsadas: ['consultar_lectura'], iteraciones: 2
+  });
+  assert.deepEqual(ingesta.listarLlamadas, [undefined]);
+  assert.deepEqual(JSON.parse(llamadas[1].body.messages.at(-1).content), { error: 'sin_lecturas' });
 });
 
 // ---------------------------------------------------------------------------
@@ -340,7 +403,7 @@ test('agente: si el modelo pide tools para siempre, no pasa de 3 iteraciones (si
     respToolCall('consultar_lectura', { accountId: 'WX-000001' }, 'call_loop')
   );
   const { fetchImpl, llamadas } = crearFetchFake(siempreTools);
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl, ingesta });
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta });
 
   const res = await agente.responder('consultame todo');
 
@@ -356,24 +419,34 @@ test('agente: si el modelo pide tools para siempre, no pasa de 3 iteraciones (si
 
 test('agente: error de red -> error controlado con .code (mistral_red) y sin filtrar la apiKey', async () => {
   const ingesta = crearIngestaFake({});
-  const { fetchImpl } = crearFetchFake([{ redError: new Error('connect ECONNREFUSED 1.2.3.4:443') }]);
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl, ingesta });
+  const { fetchImpl, llamadas } = crearFetchFake([{ redError: new Error('connect ECONNREFUSED ' + API_KEY) }]);
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta });
 
   await assert.rejects(
     () => agente.responder('hola'),
-    (e) => e.code === 'mistral_red' && !e.message.includes(API_KEY)
+    (e) => e.code === 'mistral_red' && !e.message.includes(API_KEY) && !e.cause
   );
+  assert.equal(llamadas.length, 1);
 });
 
 test('agente: HTTP 500 -> error controlado con .code (mistral_http) y sin filtrar la apiKey', async () => {
   const ingesta = crearIngestaFake({});
-  const { fetchImpl } = crearFetchFake([respHttpError(500)]);
-  const agente = crearAgente({ apiKey: API_KEY, fetchImpl, ingesta });
+  const { fetchImpl, llamadas } = crearFetchFake([respHttpError(500)]);
+  const agente = crearAgente({ baseUrl: BASE_URL, apiKey: API_KEY, fetchImpl, ingesta });
 
   await assert.rejects(
     () => agente.responder('hola'),
-    (e) => e.code === 'mistral_http' && e.message.includes('500') && !e.message.includes(API_KEY)
+    (e) => e.code === 'mistral_http' && e.message.includes('500') && !e.message.includes(API_KEY) && !e.cause
   );
+  assert.equal(llamadas.length, 1);
+});
+
+test('agente: una respuesta sin opciones conserva el texto vacío', async () => {
+  const { fetchImpl, llamadas } = crearFetchFake([{ respuesta: Response.json({ choices: [] }) }]);
+  const agente = crearAgente({ baseUrl: BASE_URL, fetchImpl });
+
+  assert.deepEqual(await agente.responder(), { texto: '', toolsUsadas: [], iteraciones: 1 });
+  assert.equal(llamadas.length, 1);
 });
 
 // ---------------------------------------------------------------------------

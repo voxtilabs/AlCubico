@@ -18,7 +18,7 @@ y la atención al cliente comparten **un mismo identificador de caso**:
 - TypeScript nativo de Node 24; contratos y tipos explícitos en `lib/*.ts`.
 - Node 24 ejecuta el backend `.ts` de forma nativa; `tsc --noEmit` aplica `strict` y `pnpm test` corre los tests unitarios JS.
 - `package.json`/`pnpm-lock.yaml` fijan React, Vite e iconos para la interfaz, y TypeScript para el backend. El bundle se sirve estático por nginx; no agrega dependencias de servidor en producción.
-- `lib/`: dominio, canales Zernio/SIP, bandeja, identidad OTP, BI y agente Mistral.
+- `lib/`: dominio, canales Zernio/SIP, bandeja, identidad OTP, BI y agente de WhatsApp con Vercel AI SDK y LiteLLM. El alias temporal por defecto es `deepseek`; `crearAgente({ baseUrl, modelo, apiKey })` permite cambiarlo sin modificar el flujo de conversación.
 - `site/`: bandeja de AlCubico construida con React + TypeScript + Vite, mobile-first; el build es estático.
 - `contracts/`: OpenAPI y tools del agente; `docs/INFRAESTRUCTURA.md`: topología.
 
