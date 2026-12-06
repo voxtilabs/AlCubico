@@ -99,6 +99,34 @@ def photo(value):
     raise ValueError('invalid_photo')
 
 
+def fetch(url, headers, limit):
+    req=urllib.request.Request(url,headers=headers)
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args):return None
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=15) as r:
+        raw=r.read(limit+1)
+        if len(raw)>limit:raise ValueError('response_too_large')
+        return raw
+
+
+def telemetry_photo(url, token):
+    """Latest validated capture of the pilot meter, from the telemetry service's own summary."""
+    headers={'Authorization':'Bearer '+token}
+    summary=json.loads(fetch(url+'/api/telemetria/contexto/WX-000001',headers,262144))
+    photos=[x for x in (summary.get('fotosValidadas') or []) if isinstance(x,dict)] if summary.get('accountId') in (None,'WX-000001') else []
+    if not photos:return None
+    latest=max(photos,key=lambda x:x.get('fecha') or '')
+    ident=latest.get('id') or ''
+    if not re.fullmatch(r'[a-f0-9]{32}',ident):return None
+    raw=fetch(url+'/api/telemetria/captura/'+ident+'.jpg',headers,LIMIT)
+    if not raw.startswith(b'\xff\xd8\xff'):return None
+    try:
+        moment=datetime.datetime.fromisoformat(latest['fecha'].replace('Z','+00:00')).astimezone(ZoneInfo('America/Santiago'))
+        taken=f"{moment.day} {MONTH_NAMES[moment.month]} {moment.year} a las {moment.hour:%02d}:{moment.minute:%02d}"
+    except (KeyError,ValueError,TypeError):taken='captura reciente'
+    return ('medidor.jpg','image/jpeg',raw),taken
+
+
 def send(account,chat,key,event,caption,attachment):
     filename,mime,blob=attachment; boundary=secrets.token_hex(32);parts=[]
     for name,value in [('accountId',account),('message',caption)]:

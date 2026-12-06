@@ -273,6 +273,10 @@ def tick():
                     if evidence.get('caseId')!=case:return
                     if evidence.get('photo'):
                         attachment=FILES['photo'](evidence['photo']);text='Foto del medidor · '+case
+                    elif evidence.get('accountId')=='WX-000001' and CFG.get('TELEMETRIA_TOKEN') and CFG.get('TELEMETRIA_URL'):
+                        capture=FILES['telemetry_photo'](CFG['TELEMETRIA_URL'].rstrip('/'),CFG['TELEMETRIA_TOKEN'])
+                        if capture:attachment,taken=capture;text='Foto del medidor · captura validada del '+taken+' · '+case
+                        else:text='Todavía no hay una captura validada del medidor para adjuntar.'
                     else:text='No encontré una foto en el archivo de este suministro para adjuntar.'
             else:
                 key=AI['credential']()
