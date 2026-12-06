@@ -396,3 +396,103 @@ test('regresion: dos responder con el mismo texto NO pierden la segunda salida',
   assert.equal(b.detalle(casoId).salidas.length, 2, 'no se pierde ninguna de las dos respuestas');
   assert.equal(envios.length, 2, 'se enviaron las dos');
 });
+
+// ---- backoff determinista + agotado (patron IAxTi) ---------------------
+
+const { MAX_ATTEMPTS, backoffMinutos } = require('../lib/bandeja.js');
+
+test('backoff: exponencial creciente en los primeros intentos', () => {
+  assert.ok(backoffMinutos(1) < backoffMinutos(2), '1 < 2');
+  assert.ok(backoffMinutos(2) < backoffMinutos(3), '2 < 3');
+  assert.equal(backoffMinutos(1), 1);
+  assert.equal(backoffMinutos(2), 2);
+  assert.equal(backoffMinutos(3), 4);
+});
+
+test('backoff: acotado a 60 minutos', () => {
+  assert.equal(backoffMinutos(7), 60);
+  assert.equal(backoffMinutos(100), 60);
+  assert.ok(backoffMinutos(999) <= 60);
+});
+
+test('backoff: determinista (misma entrada, mismo valor) y entrada invalida -> 1', () => {
+  assert.equal(backoffMinutos(5), backoffMinutos(5));
+  assert.equal(backoffMinutos(0), 1);
+  assert.equal(backoffMinutos(-3), 1);
+  assert.equal(backoffMinutos(undefined), 1);
+  assert.equal(MAX_ATTEMPTS, 6);
+});
+
+test('outbox: tras MAX_ATTEMPTS fallos la salida queda agotado y no se reintenta', async () => {
+  const envio = crearEnvioFake();
+  const b = crearBandeja({ envio });
+  const r = b.entrante(waPayload({ messageId: 'm-ag1', tema: 'Agotado' }));
+  envio.fallarCon('throw');
+  // responder hace el intento 1 -> fallido (1 < MAX)
+  await b.responder(r.casoId, { texto: 'se cae siempre', canal: 'whatsapp', actor: 'agent', verificado: true });
+  const s = () => b.detalle(r.casoId).salidas[0];
+  assert.equal(s().estado, 'fallido');
+  assert.equal(s().intentos, 1);
+  assert.equal(s().proximoIntento, 2);
+
+  // reintentos hasta agotar: total de llamadas = MAX_ATTEMPTS
+  while (s().estado === 'fallido') {
+    await b.enviarPendientes();
+  }
+  assert.equal(s().estado, 'agotado', 'al llegar a MAX_ATTEMPTS queda agotado');
+  assert.equal(s().intentos, MAX_ATTEMPTS);
+  assert.equal(s().proximoIntento, null);
+  assert.ok(s().error, 'conserva la razon del fallo');
+  assert.equal(envio.llamadas.length, MAX_ATTEMPTS, 'no se intento mas alla de MAX_ATTEMPTS');
+
+  // enviarPendientes ya no la cuenta ni reintenta
+  const res = await b.enviarPendientes();
+  assert.deepEqual(res, { enviados: 0, fallidos: 0, pendientes: 0 });
+  assert.equal(envio.llamadas.length, MAX_ATTEMPTS, 'agotado NO se reintenta');
+  assert.equal(b.metricas().salidasAgotadas, 1);
+});
+
+test('outbox: reintentarAgotadas reactiva y vuelve a intentar', async () => {
+  const envio = crearEnvioFake();
+  const b = crearBandeja({ envio });
+  const r = b.entrante(waPayload({ messageId: 'm-ag2', tema: 'Reactivar' }));
+  envio.fallarCon('throw');
+  await b.responder(r.casoId, { texto: 'x', canal: 'sip', actor: 'agent', verificado: true });
+  const s = () => b.detalle(r.casoId).salidas[0];
+  while (s().estado === 'fallido') {
+    await b.enviarPendientes();
+  }
+  assert.equal(s().estado, 'agotado');
+
+  // el envio se recupera y se reactiva explicitamente
+  envio.fallarCon('ok');
+  const res = await b.reintentarAgotadas();
+  assert.equal(res.reactivadas, 1);
+  assert.equal(res.enviados, 1);
+  assert.equal(s().estado, 'enviado');
+  assert.ok(s().proveedorMensajeId);
+
+  // ya no hay agotadas
+  assert.deepEqual(await b.reintentarAgotadas(), { reactivadas: 0, enviados: 0, fallidos: 0 });
+});
+
+test('outbox: 5 fallos NO agotan, el 6to si (limite exacto)', async () => {
+  const envio = crearEnvioFake();
+  const b = crearBandeja({ envio });
+  const r = b.entrante(waPayload({ messageId: 'm-ag3', tema: 'Limite' }));
+  envio.fallarCon('throw');
+  await b.responder(r.casoId, { texto: 'borde', canal: 'whatsapp', actor: 'agent', verificado: true });
+  const s = () => b.detalle(r.casoId).salidas[0];
+
+  // tras el intento 1 (de responder), 4 reintentos -> 5 intentos, sigue fallido
+  await b.enviarPendientes();
+  await b.enviarPendientes();
+  await b.enviarPendientes();
+  await b.enviarPendientes();
+  assert.equal(s().intentos, 5);
+  assert.equal(s().estado, 'fallido', 'aun reintentable');
+
+  await b.enviarPendientes();
+  assert.equal(s().intentos, 6);
+  assert.equal(s().estado, 'agotado');
+});
