@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CircleAlert } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
+import { AlcubicoBrand } from './AlcubicoBrand';
 export type Session = { role: 'admin' | 'client'; accountId: string | null };
 export type SessionActions = {
   onSignOut: () => Promise<void>;
@@ -7,10 +8,18 @@ export type SessionActions = {
   sessionError: string;
 };
 const endpoint = (name: string) => `${import.meta.env.BASE_URL}api/auth/${name}`;
+const accessModeKey = 'alcubico-access-mode';
+
 export function Access({ children }: { children: (session: Session, actions: SessionActions) => ReactNode }) {
   const [session,setSession] = useState<Session|null>(null);
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
+  const [mode, setMode] = useState<'dia' | 'noche'>(() => {
+    try {
+      if (localStorage.getItem(accessModeKey) === 'dia') return 'dia';
+    } catch { /* Theme still works without storage. */ }
+    return 'noche';
+  });
   useEffect(()=>{
     let live=true;
     const expired=()=>{setSession(null);setError('Tu sesión venció. Vuelve a ingresar.');};
@@ -27,9 +36,22 @@ export function Access({ children }: { children: (session: Session, actions: Ses
   if (session) {
     return children(session, { onSignOut: logout, signOutPending: busy, sessionError: error });
   }
-  return <main className="al3-access">
+
+  const switchMode = () => {
+    const next = mode === 'dia' ? 'noche' : 'dia';
+    setMode(next);
+    try { localStorage.setItem(accessModeKey, next); } catch { /* Theme still works in memory. */ }
+  };
+  const ModeIcon = mode === 'dia' ? Moon : Sun;
+  const modeLabel = mode === 'dia' ? 'Modo noche' : 'Modo día';
+  return <main className="al3-access" data-access-mode={mode}>
     <section className="al3-paper" aria-labelledby="access-title">
-      <img className="al3-brand" src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt="Al Cúbico" />
+      <header className="al3-access-header">
+        <AlcubicoBrand />
+        <button className="al3-mode" type="button" onClick={switchMode} aria-label={modeLabel}>
+          <ModeIcon size={19} strokeWidth={1.7} aria-hidden="true" />
+        </button>
+      </header>
       <form className="al3-form" onSubmit={login}>
         <header className="al3-form-heading">
           <h1 id="access-title">Tu historial<br />de agua</h1>
@@ -43,20 +65,18 @@ export function Access({ children }: { children: (session: Session, actions: Ses
           Contraseña
           <input name="password" type="password" required autoComplete="current-password" />
         </label>
-        {error && <p className="al3-form-error" role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</p>}
+        {error && <p className="al3-form-error" role="alert">{error}</p>}
         <button type="submit" disabled={busy} aria-busy={busy}>
           <span>{busy ? 'Un momento…' : 'Iniciar sesión'}</span>
-          <ArrowRight size={14} strokeWidth={2.5} aria-hidden="true" />
         </button>
       </form>
-      <footer className="al3-signature">VoxTi</footer>
     </section>
     <aside className="al3-lente" aria-labelledby="access-hero-title">
       <img
         className="al3-shore"
         src={`${import.meta.env.BASE_URL}orilla.webp`}
         srcSet={`${import.meta.env.BASE_URL}orilla.webp 550w, ${import.meta.env.BASE_URL}orilla-portal.webp 1100w`}
-        sizes="(max-width: 700px) 100vw, 58.2vw"
+        sizes="(max-width: 800px) 100vw, 58.2vw"
         width="550"
         height="587"
         fetchPriority="high"

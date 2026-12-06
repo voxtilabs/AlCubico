@@ -1,133 +1,172 @@
-/* Cabecera y bandeja del portal administrador. */
+/* Marco del portal administrador. */
 .portal-admin-shell {
-  --oc-gutter: clamp(16px, 2.5vw, 36px);
-  --admin-nav-accent: var(--oc-tariff-link);
-  --admin-selection: #ededfc;
-  --admin-selection-border: #d5dbff;
-  --action: #4f4a43;
-  --action-hover: #39352f;
-  display: flex;
-  flex-direction: column;
+  --oc-gutter: clamp(12px, 2vw, 24px);
+  --admin-frame-gap: 12px;
+  --admin-nav-accent: #3349e8;
+  --admin-selection: #eef0ff;
+  --admin-selection-border: #d7defb;
+  --admin-rail: #fffdfb;
+  --admin-elevation: 0 4px 14px rgb(28 26 23 / 4%);
+  --action: #3349e8;
+  --action-hover: #2639bd;
+  display: grid;
+  grid-template-columns: clamp(166px, 17vw, 216px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--admin-frame-gap);
   min-height: 100dvh;
+  padding: var(--admin-frame-gap);
   color: var(--text);
   background: var(--bg);
 }
 
 .portal-admin-shell[data-office-mode="noche"] {
+  --alcubico-brand-ink: #fff;
   --admin-nav-accent: #b2d7ff;
   --admin-selection: #293747;
   --admin-selection-border: #60758b;
-  --action: #344557;
-  --action-hover: #40556a;
+  --admin-rail: var(--bg-raised);
+  --admin-elevation: 0 4px 14px rgb(0 0 0 / 16%);
+  --action: #3349c6;
+  --action-hover: #3b53d4;
 }
 
 .portal-admin-shell[data-area="atencion"] {
   height: 100dvh;
   min-height: 550px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
 }
 
-.portal-admin-shell .oc-masthead { flex: 0 0 auto; background: var(--bg-raised); }
-.portal-admin-shell .oc-container { width: 100%; }
-.portal-admin-shell .oc-masthead-inner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0 clamp(12px, 2.5vw, 36px);
+.admin-sidebar {
+  position: sticky;
+  top: var(--admin-frame-gap);
+  display: flex;
+  min-width: 0;
+  min-height: calc(100dvh - 2 * var(--admin-frame-gap));
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--admin-rail);
+  box-shadow: var(--admin-elevation);
 }
-.portal-admin-shell .oc-masthead-logo { width: 92px; }
-.portal-admin-shell .oc-profile-label { font-weight: 500; }
-.portal-admin-shell .oc-theme-toggle { inline-size: 8.375rem; justify-content: flex-start; }
-.portal-admin-shell .oc-theme-toggle:hover { border-color: transparent; }
-.portal-admin-shell .oc-theme-toggle:focus-visible {
-  outline: none;
-  text-decoration: underline solid var(--focus) 2px;
-  text-underline-offset: 4px;
-}
+
+.admin-sidebar .alcubico-brand { margin-inline: 8px; }
 
 .gestion-nav {
   display: flex;
-  align-self: stretch;
-  flex-wrap: wrap;
-  gap: 4px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .gestion-nav a {
-  position: relative;
-  display: inline-flex;
+  display: flex;
   min-height: 44px;
   align-items: center;
-  padding-inline: clamp(8px, 1vw, 14px);
+  gap: 10px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-inline-start-width: 3px;
+  border-radius: 11px;
   color: var(--text-body);
-  font-weight: 550;
   font-size: .875rem;
+  font-weight: 550;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 
-.gestion-nav a:hover, .gestion-nav a[aria-current="page"] { color: var(--admin-nav-accent); }
-.gestion-nav a[aria-current="page"] { font-weight: 650; }
-.gestion-nav a[aria-current="page"]::after {
-  position: absolute;
-  inset: auto 8px 0;
-  border-bottom: 2px solid currentColor;
-  content: "";
+.gestion-nav a svg { flex: none; }
+.gestion-nav a:hover { color: var(--text); background: var(--bg-rest); }
+.gestion-nav a[aria-current="page"] {
+  border-color: var(--admin-selection-border);
+  border-inline-start-color: var(--admin-nav-accent);
+  background: var(--admin-selection);
+  color: var(--admin-nav-accent);
+  font-weight: 650;
 }
+
 .gestion-nav a:focus-visible {
   outline: none;
   text-decoration: underline solid var(--focus) 2px;
   text-underline-offset: 4px;
 }
 
-.admin-main { background: var(--bg-raised); }
-.admin-alert { flex: 0 0 auto; }
-.meson { overflow: hidden; }
-.meson-lista, .meson-hilo, .meson-ficha { overflow: hidden; }
-.meson-list-head { padding-block: 16px 9px; }
-.meson-list-head h2 { margin: 0; font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 700; letter-spacing: -.025em; }
-.meson-list-foot { flex: 0 0 auto; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-.meson-search:focus-within { box-shadow: 0 0 0 1px var(--focus); }
-.admin-filters button[aria-pressed="true"] { border-color: var(--admin-selection-border); color: var(--admin-nav-accent); background: var(--admin-selection); }
-.admin-case-list { border-top: 1px solid var(--border); }
-.admin-case-row { padding-block: 14px; }
-.row-active, .row-active:hover { border-inline-start-color: var(--admin-nav-accent); background: var(--admin-selection); }
-.row-top strong { font-weight: 680; }
-
-.hilo-head, .ficha-head { min-height: 64px; padding-inline: 16px; }
-.hilo-person h2, .ficha-title h2 { font-size: clamp(1rem, 1.6vw, 1.175rem); font-weight: 680; letter-spacing: -.02em; }
-.meson-traffic { flex: 0 0 auto; margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--border); background: var(--bg-rest); }
-.hilo-empty-events { margin: 0; padding: 16px 0 12px; font-size: .875rem; }
-.admin-reply { background: var(--bg-raised); }
-.admin-start-reply { min-height: 44px; }
-
-@media (min-width: 1000px) {
-  .meson { grid-template-columns: minmax(250px, 1fr) minmax(0, 2.02fr) minmax(260px, 1.03fr); }
+.admin-workspace {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--admin-frame-gap);
 }
 
-@media (1000px <= width < 1160px) {
-  .ficha-scroll .reading-comparison { gap: 7px; padding-inline: 10px; }
-  .ficha-scroll .reading-comparison strong { font-size: 1rem; }
+.admin-workspace > .oc-masthead {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--admin-rail);
+  box-shadow: var(--admin-elevation);
+}
+
+.admin-workspace .oc-container { width: 100%; }
+.admin-workspace .oc-masthead-inner { min-height: 56px; flex-wrap: wrap; gap: 4px 12px; }
+.admin-workspace-title { margin: 0; color: var(--text); font-size: .9375rem; font-weight: 650; overflow-wrap: anywhere; }
+.admin-workspace .oc-masthead-tools { margin-inline-start: auto; }
+.admin-workspace .oc-profile-label { font-weight: 500; }
+.admin-workspace .oc-theme-toggle { inline-size: 8.375rem; justify-content: flex-start; }
+
+.admin-workspace .oc-theme-toggle:focus-visible {
+  outline: none;
+  text-decoration: underline solid var(--focus) 2px;
+  text-underline-offset: 4px;
+}
+
+.admin-loading {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--bg-raised);
+}
+
+.admin-loading p { margin: 0; }
+
+@media (forced-colors: active) {
+  .gestion-nav a:not([aria-current="page"]) { border-color: transparent; }
+  .gestion-nav a[aria-current="page"] { border-inline-start-color: Highlight; }
 }
 
 @media (max-width: 720px) {
-  .portal-admin-shell .oc-masthead-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: minmax(52px, auto) auto;
-    reading-flow: grid-rows;
+  .portal-admin-shell {
+    --admin-frame-gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .portal-admin-shell .oc-masthead-tools { grid-column: 2; grid-row: 1; }
-  .portal-admin-shell .oc-masthead-logo { width: 82px; }
-  .gestion-nav { grid-column: 1 / -1; }
-  .hilo-head, .ficha-head { padding-inline: 9px; }
-  .meson-list-head { padding-block: 12px 8px; }
-  .meson-list-foot { padding-inline: 12px; }
+
+  .portal-admin-shell[data-area="atencion"] { grid-template-rows: auto minmax(0, 1fr); }
+
+  .admin-sidebar {
+    position: static;
+    min-height: 0;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 5px 7px;
+    border-radius: 13px;
+  }
+
+  .admin-sidebar .alcubico-brand { margin-inline: 4px; font-size: 1.125rem; }
+  .gestion-nav { flex-flow: row wrap; gap: 2px; }
+  .gestion-nav a { gap: 7px; padding-inline: 8px; border-inline-start-width: 1px; }
+
+  .admin-workspace > .oc-masthead { border-radius: 13px; }
+  .admin-workspace .oc-masthead-inner { min-height: 49px; }
 }
 
 @media (max-width: 520px) {
-  .portal-admin-shell .oc-masthead-control > .oc-profile-label { position: static; width: auto; height: auto; clip-path: none; }
-  .portal-admin-shell .oc-theme-toggle { inline-size: 44px; justify-content: center; padding-inline: 0; }
-  .portal-admin-shell .oc-theme-toggle:focus-visible svg { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
-}
-
-@media (max-width: 720px), (max-height: 600px) {
-  .meson-hilo { overflow-y: auto; overscroll-behavior: contain; }
-  .meson-hilo .hilo-head { position: sticky; top: 0; z-index: 1; background: var(--bg-raised); }
-  .meson-hilo .admin-thread { flex: 1 0 auto; min-height: min(150px, 28dvh); overflow: visible; }
+  .gestion-nav a { gap: 0; padding-inline: 6px; font-size: .8125rem; }
+  .gestion-nav svg { display: none; }
+  .admin-workspace .oc-masthead-control > .oc-profile-label { position: static; width: auto; height: auto; clip-path: none; }
+  .admin-workspace .oc-theme-toggle { inline-size: 44px; justify-content: center; padding-inline: 0; }
+  .admin-workspace .oc-theme-toggle:focus-visible svg { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
 }

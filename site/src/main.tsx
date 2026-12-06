@@ -1,5 +1,6 @@
 import { GestionAdmin } from './GestionAdmin';
 import { OficinaCliente } from './OficinaCliente';
+import { AlcubicoBrand, brandName } from './AlcubicoBrand';
 import { OficinaHeader } from './OficinaHeader';
 import { EnviosCaso } from './EnviosCaso';
 import { Access, type Session, type SessionActions } from './Access';
@@ -7,7 +8,7 @@ import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Check, Image, Search, Send, ShieldCheck, Waves, X,
+  AlertTriangle, ArrowLeft, Check, ChevronDown, Gauge, Image, Inbox, LockKeyhole, MessageSquare, ReceiptText, Search, Send, X,
 } from 'lucide-react';
 import './app.css';
 import './meson-polish.css';
@@ -21,9 +22,14 @@ import {
 
 const clientPath = '#/cliente';
 const adminPath = '#/admin';
+const adminAreas = [
+  { id: 'atencion', label: 'Atención', href: adminPath, Icon: Inbox },
+  { id: 'lecturas', label: 'Lecturas', href: '#/admin/lecturas', Icon: Gauge },
+  { id: 'cobranza', label: 'Cobranza', href: '#/admin/cobranza', Icon: ReceiptText },
+] as const;
 
 function readRoute() {
-  return [adminPath,'#/admin/lecturas','#/admin/cobranza'].includes(window.location.hash) ? window.location.hash : clientPath;
+  return adminAreas.some(({ href }) => href === window.location.hash) ? window.location.hash : clientPath;
 }
 
 function App({ session, sessionActions }: { session: Session; sessionActions: SessionActions }) {
@@ -53,7 +59,7 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
   }, []);
 
   useEffect(() => {
-    document.title = (admin ? (route.endsWith('/lecturas')?'Control de lecturas':route.endsWith('/cobranza')?'Cobranza':'Bandeja') : 'Mi cuenta')+' · AlCubico';
+    document.title = (admin ? (route.endsWith('/lecturas')?'Control de lecturas':route.endsWith('/cobranza')?'Cobranza':'Bandeja') : 'Mi cuenta') + ' · ' + brandName;
   }, [admin,route]);
 
   useEffect(() => {
@@ -104,25 +110,28 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
 
   const onMode = () => setMode((current) => current === 'dia' ? 'noche' : 'dia');
   if (!admin) return <OficinaCliente mode={mode} onMode={onMode} sessionActions={sessionActions} />;
-  const area = route.endsWith('/lecturas') ? 'lecturas' : route.endsWith('/cobranza') ? 'cobranza' : 'atencion';
-  return <div className="portal-admin-shell" data-office-mode={mode} data-area={area}>
-    <SkipLink target={area === 'atencion' ? 'admin-main' : 'gestion-main'} />
-    <OficinaHeader mode={mode} onMode={onMode} accountLabel="Operaciones" sessionActions={sessionActions} navigation={
-      <nav className="gestion-nav" aria-label="Administración de AlCubico">
-        {([
-          ['atencion', 'Atención', adminPath],
-          ['lecturas', 'Lecturas', '#/admin/lecturas'],
-          ['cobranza', 'Cobranza', '#/admin/cobranza'],
-        ] as const).map(([id, label, href]) =>
-          <a key={id} href={href} aria-current={area === id ? 'page' : undefined}>{label}</a>)}
+  const area = adminAreas.find(({ href }) => href === route) ?? adminAreas[0];
+  return <div className="portal-admin-shell" data-office-mode={mode} data-area={area.id}>
+    <SkipLink target={area.id === 'atencion' ? 'admin-main' : 'gestion-main'} />
+    <div className="admin-sidebar">
+      <AlcubicoBrand />
+      <nav className="gestion-nav" aria-label={`Administración de ${brandName}`}>
+        {adminAreas.map(({ id, label, href, Icon }) =>
+          <a key={id} href={href} aria-current={area.id === id ? 'page' : undefined}>
+            <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
+            {label}
+          </a>)}
       </nav>
-    } />
-    {area !== 'atencion' ? <GestionAdmin key={area} area={area} /> : cases
-      ? <AdminPortal key={route} cases={cases} append={append} storeError={storeError}
-          clearStoreError={() => setStoreError(null)} readOnly={readOnly} />
-      : <main className="admin-main" id="admin-main" tabIndex={-1}>
-          <p role={adminDbDown ? 'alert' : 'status'}>{adminDbDown ? 'No se pudo cargar la bandeja.' : 'Cargando la bandeja…'}</p>
-        </main>}
+    </div>
+    <div className="admin-workspace">
+      <OficinaHeader mode={mode} onMode={onMode} accountLabel="Operaciones" sessionActions={sessionActions} workspaceTitle={area.label} />
+      {area.id !== 'atencion' ? <GestionAdmin key={area.id} area={area.id} /> : cases
+        ? <AdminPortal key={route} cases={cases} append={append} storeError={storeError}
+            clearStoreError={() => setStoreError(null)} readOnly={readOnly} />
+        : <main className="admin-main admin-loading" id="admin-main" tabIndex={-1}>
+            <p role={adminDbDown ? 'alert' : 'status'}>{adminDbDown ? 'No se pudo cargar la bandeja.' : 'Cargando la bandeja…'}</p>
+          </main>}
+    </div>
   </div>;
 }
 
@@ -261,17 +270,18 @@ function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: P
             <p className="meson-list-foot admin-meta" role="status">{visibleCases.length} de {cases.length} casos</p>
           </section>
 
-          <section className="meson-hilo" aria-labelledby={selected ? 'admin-case-title' : 'hilo-empty-title'}>
-            {selected
-              ? <AdminCaseDetail key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backToLista} onOpenFicha={openFicha} />
-              : <div className="panel-empty"><h2 id="hilo-empty-title">Selecciona un caso</h2><p className="admin-meta">El hilo del caso se abre aquí.</p></div>}
-          </section>
-
-          <aside className="meson-ficha" aria-labelledby={selected ? 'admin-ficha-title' : 'ficha-empty-title'}>
-            {selected
-              ? <AdminCaseFicha key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backFromFicha} />
-              : <div className="panel-empty"><h2 id="ficha-empty-title">Ficha del caso</h2><p className="admin-meta">La ficha del caso seleccionado se muestra aquí.</p></div>}
-          </aside>
+          <div className="meson-case">
+            <section className="meson-hilo" aria-labelledby={selected ? 'admin-case-title' : 'hilo-empty-title'}>
+              {selected
+                ? <AdminCaseDetail key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backToLista} onOpenFicha={openFicha} />
+                : <div className="panel-empty"><h2 id="hilo-empty-title">Selecciona un caso</h2><p className="admin-meta">El hilo del caso se abre aquí.</p></div>}
+            </section>
+            <aside className="meson-ficha" aria-labelledby={selected ? 'admin-ficha-title' : 'ficha-empty-title'}>
+              {selected
+                ? <AdminCaseFicha key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backFromFicha} />
+                : <div className="panel-empty"><h2 id="ficha-empty-title">Ficha del caso</h2><p className="admin-meta">La ficha del caso seleccionado se muestra aquí.</p></div>}
+            </aside>
+          </div>
         </div>
       </main>
     </div>
@@ -346,24 +356,31 @@ function AdminCaseDetail({ item, append, readOnly, onBack, onOpenFicha }: {
         </div>
         <button id="ver-ficha" className="meson-ficha-btn" type="button" onClick={onOpenFicha} aria-label={`Ver la ficha del caso ${item.caseId}`}>Ficha</button>
       </div>
-      <p className="meson-traffic admin-meta">
-        {waFailed && 'No se pudo actualizar WhatsApp · '}
-        {voiceFailed ? 'No se pudieron actualizar las llamadas' : voice?.enabled
-          ? `Voz SIP · ${calls === 1 ? '1 llamada vinculada' : `${calls} llamadas vinculadas`} (últimas 10)`
-          : 'Sin llamadas vinculadas'}
-      </p>
-      <div className="admin-thread">
-        {events.length ? <ol className="admin-events" aria-label="Historial cronológico del caso" data-case={item.caseId}>
-          {events.map((entry) => entry.kind === 'transcript' ? <li key={entry.id} className="admin-event" data-channel="sip">
-            <details><summary>Llamada SIP · <EventTime at={entry.at} /> · Ver transcripción</summary>
-              <ol className="transcript-turns" aria-label="Turnos de la llamada">{entry.turns.map((turn,index) => <li key={index}>
-                <strong>{turn.speaker === 'customer' ? 'Cliente' : 'Agente de voz'}</strong> <span className="mono">+{Math.floor(turn.offsetSeconds / 60)}:{String(Math.floor(turn.offsetSeconds % 60)).padStart(2, '0')}</span>
-                <p>{turn.text}</p></li>)}</ol></details>
-          </li> : <li key={entry.id} className="admin-event" data-channel={entry.channel} data-actor={entry.actor}>
-            <div className="admin-event-meta"><strong>{entry.actor === 'customer' ? 'Cliente' : entry.actor === 'agent' ? 'Atención' : 'Sistema'}</strong><span>{channelLabel[entry.channel]}</span><EventTime at={entry.at} /></div>
-            <p>{entry.note}</p>
-          </li>)}
-        </ol> : <p className="hilo-empty-events admin-meta">Todavía no hay conversaciones vinculadas a este caso.</p>}
+      <div className="hilo-content">
+        <p className="meson-traffic admin-meta">
+          {waFailed && 'No se pudo actualizar WhatsApp · '}
+          {voiceFailed ? 'No se pudieron actualizar las llamadas' : voice?.enabled
+            ? `Voz SIP · ${calls === 1 ? '1 llamada vinculada' : `${calls} llamadas vinculadas`} (últimas 10)`
+            : 'Sin llamadas vinculadas'}
+        </p>
+        <div className="admin-thread">
+          {events.length ? <ol className="admin-events" aria-label="Historial cronológico del caso" data-case={item.caseId}>
+            {events.map((entry) => entry.kind === 'transcript' ? <li key={entry.id} className="admin-event" data-channel="sip">
+              <details><summary>Llamada SIP · <EventTime at={entry.at} /> · Ver transcripción</summary>
+                <ol className="transcript-turns" aria-label="Turnos de la llamada">{entry.turns.map((turn,index) => <li key={index}>
+                  <strong>{turn.speaker === 'customer' ? 'Cliente' : 'Agente de voz'}</strong> <span className="mono">+{Math.floor(turn.offsetSeconds / 60)}:{String(Math.floor(turn.offsetSeconds % 60)).padStart(2, '0')}</span>
+                  <p>{turn.text}</p></li>)}</ol></details>
+            </li> : <li key={entry.id} className="admin-event" data-channel={entry.channel} data-actor={entry.actor}>
+              <div className="admin-event-meta"><strong>{entry.actor === 'customer' ? 'Cliente' : entry.actor === 'agent' ? 'Atención' : 'Sistema'}</strong><span>{channelLabel[entry.channel]}</span><EventTime at={entry.at} /></div>
+              <p>{entry.note}</p>
+            </li>)}
+          </ol> : (
+            <div className="hilo-empty-events">
+              <MessageSquare size={25} strokeWidth={1.55} aria-hidden="true" />
+              <p>Aún no hay mensajes en este caso.</p>
+            </div>
+          )}
+        </div>
       </div>
       {!readOnly && <div className="admin-reply">
         {!composing ? <button ref={replyButton} className="admin-secondary admin-start-reply" type="button" onClick={toggleReply}>Redactar respuesta</button> : <form onSubmit={saveReply}>
@@ -391,6 +408,7 @@ function AdminCaseFicha({ item, append, readOnly, onBack }: {
   const blocked = item.billingBlocked;
   const [requestState, setRequestState] = useState<'idle' | 'pending' | 'saved'>('idle');
   const requested = rereadingRequested(item);
+  const canRequestRereading = blocked && !requested && !readOnly;
   // La API usa cero cuando falta una lectura anterior legible.
   const consumption = review || blocked || current === null || previous === 0 ? null : current - previous;
   const badge = current === null && !review ? null : readingBadge(item.readingState);
@@ -400,52 +418,77 @@ function AdminCaseFicha({ item, append, readOnly, onBack }: {
       <div className="ficha-head">
         <button className="meson-back" type="button" onClick={onBack} aria-label="Volver al hilo"><ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" /><span>Hilo</span></button>
         <div className="ficha-title">
-          <h2 id="admin-ficha-title" tabIndex={-1}>Ficha del caso</h2>
-          <p className="admin-meta mono">{item.caseId}</p>
+          <div className="ficha-heading-meta">
+            <h2 id="admin-ficha-title" tabIndex={-1}>Ficha del caso</h2>
+            <span className={`state-pill ${item.status === 'open' ? 'pill-warning' : 'pill-good'}`}>{statusLabel[item.status]}</span>
+          </div>
+          <p className="ficha-compact-id admin-meta mono">{item.caseId}</p>
         </div>
       </div>
       <div className="ficha-scroll">
-        <section className="detail-section" aria-labelledby="ficha-case-title">
-          <div className="section-title"><h3 id="ficha-case-title">Datos del caso</h3><span className={`state-pill ${item.status === 'open' ? 'pill-warning' : 'pill-good'}`}>{statusLabel[item.status]}</span></div>
-          <dl className="ficha-kv">
+        <section className="detail-section" aria-labelledby="ficha-reading-title">
+          <div className="section-title">
+            <h3 id="ficha-reading-title">Lectura del medidor</h3>
+            {badge && (
+              <span className={`ficha-reading-status ${badge.role === 'warn' ? 'state-warn' : 'state-good'}`}>
+                {badge.role === 'warn' ? <AlertTriangle size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />}
+                {badge.label}
+              </span>
+            )}
+          </div>
+          <dl className="ficha-meter">
+            <div className="ficha-meter-current">
+              <dt>Lectura actual</dt>
+              <dd className={current === null ? undefined : 'mono'}>{current === null ? 'Sin lectura' : `${formatM3(current)} m³`}</dd>
+            </div>
+            <div><dt>Anterior</dt><dd className={previous === 0 ? undefined : 'mono'}>{previous === 0 ? 'Sin dato confirmado' : `${formatM3(previous)} m³`}</dd></div>
+            <div className="ficha-consumption">
+              <dt>{consumption === null ? 'Consumo del período' : 'Consumo calculado'}</dt>
+              <dd>{consumption === null ? (blocked || review ? 'Pendiente de validación' : 'Sin datos suficientes') : `${formatM3(consumption)} m³`}</dd>
+            </div>
+          </dl>
+          <div className="ficha-evidence">
+            <Image size={16} aria-hidden="true" />
+            <span><strong>Evidencia</strong><small>Sin archivo adjunto</small></span>
+          </div>
+        </section>
+        <section className="detail-section ficha-next" aria-labelledby="ficha-action-title">
+          <div className="section-title"><h3 id="ficha-action-title" tabIndex={-1}>Siguiente acción</h3></div>
+          {(!blocked || requested) && <p className="ficha-next-step">{caseNextStep(item)}</p>}
+          {blocked && (
+            <div className="ficha-blocked-note">
+              <LockKeyhole size={15} aria-hidden="true" />
+              <div>
+                <strong>Cargo detenido</strong>
+                <p>Se requiere validar la evidencia. No se estima el dígito faltante.</p>
+              </div>
+            </div>
+          )}
+          {requested && <p className="ficha-operation-status" role="status">Solicitud interna de relectura registrada</p>}
+          {blocked && readOnly && !requested && <p className="ficha-operation-status">Sin solicitud de relectura registrada</p>}
+        </section>
+        <details className="detail-section ficha-facts">
+          <summary><span>Datos del caso</span><ChevronDown size={15} aria-hidden="true" /></summary>
+          <dl className="ficha-kv ficha-case-facts">
             <div><dt>Cuenta</dt><dd className="mono">{item.accountId}</dd></div>
             <div><dt>Dirección</dt><dd>{item.address || '—'}</dd></div>
             <div><dt>Reclamo</dt><dd>{item.subject}</dd></div>
           </dl>
-        </section>
-        <section className="detail-section" aria-labelledby="ficha-reading-title">
-          <div className="section-title"><h3 id="ficha-reading-title">Lectura del medidor</h3>{badge && <span className={`reading-state ${badge.role === 'warn' ? 'reading-review' : 'reading-valid'}`}><span className="state-symbol">{badge.role === 'warn' ? <AlertTriangle size={13} /> : <Check size={13} />}</span>{badge.label}</span>}</div>
-          <div className="reading-comparison">
-            <div><span>Anterior</span><strong className={previous === 0 ? undefined : 'mono'}>{previous === 0 ? 'Sin dato confirmado' : `${formatM3(previous)} m³`}</strong></div>
-            <ArrowRight className="reading-arrow" size={16} aria-hidden="true" />
-            <div><span>Actual</span><strong className={current === null ? '' : 'mono'}>{current === null ? 'Sin lectura' : `${formatM3(current)} m³`}</strong></div>
-          </div>
-          <div className={consumption === null ? 'calculation blocked' : 'calculation'}>
-            <span>{consumption === null ? <X size={14} /> : <Waves size={14} />}{consumption === null ? 'Consumo del período' : 'Consumo calculado'}</span>
-            <strong>{consumption === null ? (blocked || review ? 'Pendiente de validación' : 'Sin datos suficientes') : `${formatM3(consumption)} m³`}</strong>
-          </div>
-          <div className="evidence-line">
-            <span className="evidence-icon"><Image size={16} /></span>
-            <span><strong>Evidencia</strong><small>Sin archivo disponible en la bandeja</small></span>
-          </div>
-          {blocked ? <div className="human-review-note"><ShieldCheck size={15} /><span>Cargo detenido hasta validar la evidencia. No se estima el dígito faltante.</span></div> : null}
-        </section>
+        </details>
         <EnviosCaso caseId={item.caseId} />
-        <section className="detail-section" aria-labelledby="ficha-action-title">
-          <div className="section-title"><h3 id="ficha-action-title" tabIndex={-1}>Siguiente acción</h3></div>
-          <dl className="ficha-kv">
-            <div><dt>Cargo del período</dt><dd>{blocked ? 'Detenido' : 'Sin bloqueo'}</dd></div>
-            <div><dt>Relectura</dt><dd>{requested ? 'Solicitud interna registrada' : 'Sin solicitud registrada'}</dd></div>
-          </dl>
-          <p className="section-p">{caseNextStep(item)}</p>
-          {blocked && !requested && !readOnly ? <button className="admin-secondary ficha-action" type="button" disabled={requestState !== 'idle'} onClick={async () => {
-            setRequestState('pending');
-            const saved = await append(item.caseId, { channel: 'internal', actor: 'agent', kind: 'note', note: 'Solicitud de relectura' });
-            setRequestState(saved ? 'saved' : 'idle');
-            if (saved && document.activeElement?.id === 'admin-rereading') document.getElementById('ficha-action-title')?.focus();
-          }} id="admin-rereading">{requestState === 'pending' ? 'Registrando solicitud…' : requestState === 'saved' ? 'Solicitud interna registrada' : 'Registrar solicitud interna de relectura'}</button> : null}
-        </section>
       </div>
+      {canRequestRereading && <div className="ficha-footer">
+        <button className="admin-secondary ficha-action" type="button" title="Registrar solicitud interna de relectura" disabled={requestState !== 'idle'} onClick={async (event) => {
+          const button = event.currentTarget;
+          const returnFocus = document.activeElement === button;
+          setRequestState('pending');
+          const saved = await append(item.caseId, { channel: 'internal', actor: 'agent', kind: 'note', note: 'Solicitud de relectura' });
+          setRequestState(saved ? 'saved' : 'idle');
+          if (saved && returnFocus && (document.activeElement === button || document.activeElement === document.body)) {
+            document.getElementById('ficha-action-title')?.focus();
+          }
+        }} id="admin-rereading">{requestState === 'pending' ? 'Registrando…' : requestState === 'saved' ? 'Solicitud registrada' : 'Solicitar relectura'}</button>
+      </div>}
     </>
   );
 }

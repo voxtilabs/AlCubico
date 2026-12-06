@@ -36,7 +36,7 @@ function main() {
   }
 
   const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
-  for (const marker of ['lang="es"', 'id="root"', 'AlCubico', '/assets/']) {
+  for (const marker of ['lang="es"', 'id="root"', '<title>ALcubico ', '/assets/']) {
     if (!html.includes(marker)) fail(`index.html no incluye ${marker}`);
   }
   const assets = fs.readdirSync(path.join(distDir, 'assets'));

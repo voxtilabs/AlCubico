@@ -1,0 +1,38 @@
+.envios-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.envios-fila,
+.envios-aviso {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.envios-fila {
+  padding-block: 8px;
+  border-block-start: 1px solid var(--border);
+  color: var(--text-body);
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+.envios-canal {
+  display: grid;
+  width: 24px;
+  min-height: 24px;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--bg-rest);
+  color: var(--text-body);
+}
+
+.envios-aviso { align-items: center; }
+.envios-aviso[role="status"] .envios-canal { color: var(--warn); }
+.envios-fila strong { color: var(--text); font-size: .8125rem; font-weight: 600; }
+.envios-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 2px; }
+.envios-meta time { color: var(--text-muted); font-family: inherit; }

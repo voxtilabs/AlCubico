@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, CircleAlert, CircleUserRound, LogOut, Moon, Sun } from 'lucide-react';
 import type { SessionActions } from './Access';
+import { brandName } from './AlcubicoBrand';
 import './oficina-header.css';
 
 type OficinaHeaderProps = {
@@ -8,11 +9,11 @@ type OficinaHeaderProps = {
   onMode: () => void;
   accountName?: string;
   accountLabel?: string;
-  navigation?: ReactNode;
+  workspaceTitle?: string;
   sessionActions: SessionActions;
 };
 
-export function OficinaHeader({ mode, onMode, accountName, accountLabel = 'Cuenta de servicio', navigation, sessionActions }: OficinaHeaderProps) {
+export function OficinaHeader({ mode, onMode, accountName, accountLabel = 'Cuenta de servicio', workspaceTitle, sessionActions }: OficinaHeaderProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const account = useRef<HTMLDivElement>(null);
@@ -32,10 +33,11 @@ export function OficinaHeader({ mode, onMode, accountName, accountLabel = 'Cuent
   return <>
     <header className="oc-masthead">
       <div className="oc-container oc-masthead-inner">
-        <span className="oc-masthead-brand">
-          <img className="oc-masthead-logo" src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt="AL3" />
-        </span>
-        {navigation}
+        {workspaceTitle ? <p className="admin-workspace-title">{workspaceTitle}</p> : (
+          <span className="oc-masthead-brand">
+            <img className="oc-masthead-logo" src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt={brandName} />
+          </span>
+        )}
         <div className="oc-masthead-tools">
           <button className="oc-masthead-control oc-theme-toggle" type="button" onClick={onMode} title={modeLabel}>
             {mode === 'dia' ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}
@@ -53,11 +55,11 @@ export function OficinaHeader({ mode, onMode, accountName, accountLabel = 'Cuent
               }
             }}>
             <button className="oc-masthead-control oc-profile-trigger" ref={trigger} type="button"
-              aria-expanded={open} aria-controls={panelId} aria-label={navigation ? accountLabel : 'Opciones de la cuenta'}
+              aria-expanded={open} aria-controls={panelId} aria-label={workspaceTitle ? accountLabel : 'Opciones de la cuenta'}
               aria-disabled={signOutPending || undefined}
               title={signOutPending ? 'Cerrando sesión…' : 'Opciones de la cuenta'}
               onClick={() => { if (!signOutPending) setOpen(value => !value); }}>
-              {navigation ? <span className="oc-profile-label">{accountLabel}</span> : <CircleUserRound size={23} strokeWidth={1.65} aria-hidden="true" />}
+              {workspaceTitle ? <span className="oc-profile-label">{accountLabel}</span> : <CircleUserRound size={23} strokeWidth={1.65} aria-hidden="true" />}
               <ChevronDown size={14} aria-hidden="true" />
             </button>
             <div className="oc-profile-panel" id={panelId} hidden={!open}>

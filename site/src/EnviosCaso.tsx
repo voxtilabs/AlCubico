@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Mail, MessageCircleMore } from 'lucide-react';
+import './envios-caso.css';
 
 type Channel = 'WhatsApp' | 'Correo';
 type Delivery = { id: string; channel: Channel; kind: 'bill' | 'request'; status: string; occurredAt: string; reference?: string | null };
@@ -12,6 +14,14 @@ function label(r:Delivery) {
   if(r.status==='delivered' && r.channel==='Correo')return 'Entregado al servidor de destino';
   return statusLabel[r.status]??'Sin confirmación';
 }
+
+function ChannelIcon({ channel }: { channel: Channel }) {
+  const Icon = channel === 'Correo' ? Mail : MessageCircleMore;
+  return <span className="envios-canal" role="img" aria-label={channel} title={channel}>
+    <Icon size={16} aria-hidden="true" />
+  </span>;
+}
+
 export function EnviosCaso({caseId}:{caseId:string}) {
   const [state,setState]=useState(initial);
   useEffect(()=>{
@@ -30,9 +40,36 @@ export function EnviosCaso({caseId}:{caseId:string}) {
     void refresh(); const timer=window.setInterval(refresh,15000);return ()=>{controller.abort();window.clearInterval(timer);};
   },[caseId]);
   const rows=Object.values(state).flatMap(s=>s.rows).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt));
-  return <section className="detail-section" aria-labelledby="ficha-envios-title"><div className="section-title"><h3 id="ficha-envios-title">Seguimiento de envíos</h3></div>
-    {sources.map(([ch])=>state[ch].phase==='error'?<p key={ch} className="admin-meta" role="status">{ch}: no se pudo actualizar.</p>:state[ch].phase==='disabled'?<p key={ch} className="admin-meta">{ch}: seguimiento no configurado.</p>:null)}
-    {!rows.length && <p className="admin-meta">{Object.values(state).some(s=>s.phase==='loading')?'Consultando envíos…':Object.values(state).some(s=>s.phase==='ok')?'Sin envíos registrados en los canales consultados.':''}</p>}
-    {rows.length>0&&<ul className="envios-caso">{rows.map(r=><li key={`${r.channel}:${r.id}`}><strong>{r.kind==='bill'?'Boleta / factura':'Requerimiento de llamada'}{r.reference?` · ${r.reference}`:''}</strong><span>{r.channel} · {label(r)}</span><time dateTime={r.occurredAt}>{Number.isFinite(Date.parse(r.occurredAt))?date.format(new Date(r.occurredAt)):''}</time></li>)}</ul>}
+
+  const phases = Object.values(state).map(source => source.phase);
+  let emptyMessage = '';
+  if (!rows.length) {
+    if (phases.includes('loading')) emptyMessage = 'Consultando envíos…';
+    else if (phases.includes('ok')) emptyMessage = 'Sin envíos registrados en los canales consultados.';
+  }
+
+  return <section className="detail-section" aria-labelledby="ficha-envios-title">
+    <div className="section-title"><h3 id="ficha-envios-title">Seguimiento de envíos</h3></div>
+    {sources.map(([channel]) => {
+      const phase = state[channel].phase;
+      if (phase !== 'error' && phase !== 'disabled') return null;
+      return <p key={channel} className="envios-aviso admin-meta" role={phase === 'error' ? 'status' : undefined}>
+        <ChannelIcon channel={channel} />
+        <span>{phase === 'error' ? 'No se pudo actualizar.' : 'Seguimiento no configurado.'}</span>
+      </p>;
+    })}
+    {emptyMessage && <p className="admin-meta">{emptyMessage}</p>}
+    {rows.length > 0 && <ul className="envios-lista" role="list">
+      {rows.map(row => <li className="envios-fila" key={`${row.channel}:${row.id}`}>
+        <ChannelIcon channel={row.channel} />
+        <div>
+          <strong>{row.kind === 'bill' ? 'Boleta / factura' : 'Requerimiento de llamada'}{row.reference ? ` · ${row.reference}` : ''}</strong>
+          <div className="envios-meta">
+            <span>{label(row)}</span>
+            <time dateTime={row.occurredAt}>{Number.isFinite(Date.parse(row.occurredAt)) ? date.format(new Date(row.occurredAt)) : ''}</time>
+          </div>
+        </div>
+      </li>)}
+    </ul>}
   </section>;
 }
