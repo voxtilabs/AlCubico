@@ -1,18 +1,22 @@
 // WaterX — pipeline declarativo.
-// Rama main con sondeo SCM H/5. Validar -> empaquetar -> archivar + smoke.
-// Sin deploy: el pipeline termina en artefacto archivado.
+// main y feat/* con sondeo SCM H/5.
+// Validate -> Package -> Archive + smoke. Publish a staging SOLO en main.
+// Staging: copia el artefacto a /var/www/vox4u-public/waterx (nginx).
 
 pipeline {
   agent any
 
   options {
     timestamps()
-    // Evita colas de builds para sondeos consecutivos
     disableConcurrentBuilds()
   }
 
   triggers {
     pollSCM('H/5 * * * *')
+  }
+
+  environment {
+    STAGING_DIR = '/var/www/vox4u-public/waterx'
   }
 
   stages {
@@ -38,14 +42,31 @@ pipeline {
         sh 'node test/smoke.js'
       }
     }
+
+    stage('Publish Staging') {
+      when { branch 'main' }
+      steps {
+        echo 'Publicando en staging (solo main) y verificando por HTTP'
+        sh '''
+          set -eu
+          mkdir -p "$STAGING_DIR"
+          cp -f dist/index.html dist/styles.css dist/app.js dist/SHA256SUMS "$STAGING_DIR"/
+          # marcador de version desplegada
+          printf 'sha=%s\\nbuild=%s\\nfecha=%s\\n' "$GIT_COMMIT" "$BUILD_NUMBER" "$(date -u +%FT%TZ)" > "$STAGING_DIR/VERSION"
+          echo "--- VERSION ---"; cat "$STAGING_DIR/VERSION"
+          echo "--- curl staging /waterx/ ---"
+          curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' http://127.0.0.1/waterx/
+        '''
+      }
+    }
   }
 
   post {
     success {
-      echo 'WaterX: pruebas OK, artefacto archivado. Sin deploy (decision explicita fuera del pipeline).'
+      echo 'WaterX: pruebas OK, artefacto archivado. En main, ademas publicado en staging.'
     }
     failure {
-      echo 'WaterX: fallo en validacion, empaquetado o smoke.'
+      echo 'WaterX: fallo en validacion, empaquetado, smoke o publicacion.'
     }
   }
 }
