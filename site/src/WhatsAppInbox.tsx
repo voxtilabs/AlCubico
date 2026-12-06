@@ -311,11 +311,11 @@ export function WhatsAppInbox() {
           {selected && <span className="wa-caption">{selected.count === 1 ? '1 mensaje registrado' : `${selected.count} mensajes registrados`}</span>}
         </div>
       </header>
-      {selected && <FichaDelChat key={`${selected.id}:${selected.link?.caseId??''}`} thread={selected}/>}
+      {selected && <FichaDelChat key={`sheet:${selected.id}:${selected.link?.caseId??''}`} thread={selected}/>}
       {selectedId
-        ? <MessageHistory key={`${selectedId}:${selected?.link?.caseId??''}`} id={selectedId} caseId={selected?.link?.caseId} count={selected?.count} visible={!mobile || mobileOpen} />
+        ? <MessageHistory key={`history:${selectedId}:${selected?.link?.caseId??''}`} id={selectedId} caseId={selected?.link?.caseId} count={selected?.count} visible={!mobile || mobileOpen} />
         : <div className="wa-empty-detail"><MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />Selecciona una conversación para revisar su historial</div>}
-      {selected && <ResponderChat key={selected.id} id={selected.id}/>}
+      {selected && <ResponderChat key={`reply:${selected.id}`} id={selected.id}/>}
       <footer className="wa-log-foot wa-caption">El registro no confirma entrega ni lectura</footer>
     </section>
   </main>;

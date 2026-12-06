@@ -22,11 +22,18 @@ function overview(id: string) {
 
 export function makeOffice({query,send}: Services) {
   return async (req: IncomingMessage,res: ServerResponse,path: string,principal: Principal) => {
-    const account = principal.accountId;
-    if (principal.role !== 'client' || !account || !/^WX-[0-9]{6}$/.test(account)) return send(res,403,{error:'Acceso no permitido'});
+    const adminPhoto = /^\/api\/admin\/capturas\/(WX-[0-9]{6})(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))?$/.exec(path);
+    if (path.startsWith('/api/admin/capturas/') && (principal.role !== 'admin' || !adminPhoto)) return send(res,403,{error:'Acceso no permitido'});
+    const account = adminPhoto?.[1] ?? principal.accountId;
+    if ((!adminPhoto && principal.role !== 'client') || !account || !/^WX-[0-9]{6}$/.test(account)) return send(res,403,{error:'Acceso no permitido'});
     if (req.method !== 'GET') { res.setHeader('Allow','GET'); return send(res,405,{error:'Método no permitido'}); }
     const notFound = () => send(res,404,{error:'No encontrado'});
     try {
+      if (adminPhoto && !adminPhoto[2]) {
+        const raw = await query(`SELECT coalesce(json_agg(p ORDER BY p.at DESC,p.id),'[]') FROM (SELECT id,taken_at AS at FROM public.client_meter_photos WHERE account_id='${account}' ORDER BY taken_at DESC,id LIMIT 50)p`);
+        return send(res,200,{photos:JSON.parse(raw)});
+      }
+      if (adminPhoto) path = '/api/client-office/photos/' + adminPhoto[2];
       if (path === '/api/client-office') {
         const data=(await query(overview(account))).trim();
         return data ? send(res,200,JSON.parse(data)) : notFound();

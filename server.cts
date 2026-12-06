@@ -371,7 +371,7 @@ const server = http.createServer(async (req, res) => {
   if(pathname==='/api/admin/usuarios'||pathname.startsWith('/api/admin/usuarios/'))return usersAdmin(req,res,pathname,principal);
   if(pathname==='/api/admin/metricas')return metrics(req,res,principal.role);
 
-  if (pathname === '/api/client-office' || pathname.startsWith('/api/client-office/')) return office(req,res,pathname,principal);
+  if (pathname.startsWith('/api/admin/capturas/') || pathname === '/api/client-office' || pathname.startsWith('/api/client-office/')) return office(req,res,pathname,principal);
   if (/^\/api\/cases\/C-[0-9]{6}-[0-9]{6}\/email-deliveries$/.test(pathname)) {
     await emailTracking(req,res,pathname,principal); return;
   }

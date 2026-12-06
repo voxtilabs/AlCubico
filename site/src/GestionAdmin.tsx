@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import { AlertCircle } from 'lucide-react';
 import './gestion-admin.css';
+import { CapturasCliente } from './CapturasCliente';
 
 type Reading={accountId:string; address:string;meter:string;readingId:string;takenAt:string;legible:boolean;value:number|null;deltaM3:number|null;result:'comparable'|'ilegible'|'sin_base'|'retroceso'|'unidad';photos:number};
 type Bill={accountId:string;address:string;kind:'boleta'|'factura';folio:string;dueDate:string;totalClp:number;paymentStatus:'paid'|'unpaid'|'unknown';overdue:boolean};
@@ -33,6 +34,7 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
    </header>
 
    <div className="gestion-boundary gestion-content">
+     {!billing && <CapturasCliente cuentas={Array.from(new Set(rows.map(r=>r.accountId))).sort()} />}
      <div className="gestion-toolbar" role="group" aria-label="Filtros del período">
        <label>Período
          <input

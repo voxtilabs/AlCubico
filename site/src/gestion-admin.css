@@ -203,3 +203,9 @@
     text-align: start;
   }
 }
+
+.gestion-captura-panel { border-block-end:1px solid var(--border); padding-block:12px; }
+.gestion-captura-panel summary { cursor:pointer; padding-block:8px; font-weight:600; }
+.gestion-capturas { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr)); gap:16px; padding:0; list-style:none; }
+.gestion-capturas li { display:grid; align-content:start; gap:4px; }
+.gestion-capturas img { width:100%; height:9rem; object-fit:contain; background:var(--bg-raised); }
