@@ -165,12 +165,13 @@
       <div class="callback-field">
         <label for="callback-tema">¿Sobre qué quieres hablar?</label>
         <select id="callback-tema">
-          <option>Mi boleta o factura</option>
-          <option>La lectura de mi medidor</option>
-          <option>Un requerimiento</option>
+          <option value="boleta">Mi boleta o factura</option>
+          <option value="lectura">La lectura de mi medidor</option>
+          <option value="requerimiento">Un requerimiento</option>
         </select>
       </div>
     </div>
+    <label class="callback-consent"><input type="checkbox" id="callback-authorized"> Autorizo a ALcubico a llamarme a este número para atender mi consulta.</label>
     <div class="callback-actions">
       <button id="callback-submit" class="button primary" type="button">Solicitar llamada</button>
       <p id="callback-preview" role="status" aria-live="polite">Ingresa tu número chileno (+56 9 XXXX XXXX) para recibir una llamada directa de Al Cúbico.</p>
