@@ -313,6 +313,21 @@ dialog video { display: block; width: 100%; max-height: 82svh; background: #080d
   padding-top: 1.05rem;
 }
 
+.callback-card .callback-consent {
+  display: flex;
+  gap: .55rem;
+  align-items: flex-start;
+  margin: .9rem 0;
+  font-size: .85rem;
+  line-height: 1.45;
+}
+.callback-card .callback-consent input[type="checkbox"] {
+  width: auto;
+  min-width: auto;
+  min-height: auto;
+  margin: .22em 0 0;
+  flex: none;
+}
 .callback-card .callback-fields,
 .callback-card .callback-actions {
   display: flex;
