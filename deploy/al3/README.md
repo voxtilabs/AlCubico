@@ -20,4 +20,6 @@ Voxia recibe el resumen por `POST /api/telemetria/canales`, con el token de serv
 
 `ocr_medidor.py` rectifica la fila según el encuadre de montaje del piloto. `ocr_segmentado.py` compara tres recortes del marco fijo en `anclas_al3.png` para ubicar la fila, aísla la tinta y compensa la iluminación en cada rueda. El Lambda envía un documento por captura a Textract y acepta seis dígitos cuando coinciden dos tratamientos distintos, al menos uno con 70 % de confianza, y no hay una lectura incompatible con 60 % o más. El ángulo y el polígono de Textract determinan el orden de los dígitos. El JPEG de S3 conserva la captura original. Las coordenadas se calibran para el montaje del piloto.
 
+El perfil contempla un recorte más bajo cuando las dos marcas exteriores del marco confirman un desnivel en el lado izquierdo. El cambio de recorte conserva las mismas reglas de validación OCR.
+
 `integrar_ocr_medidor.py` aplica el perfil a una copia del Lambda de ingesta. Empaqueta `ocr_medidor.py`, `ocr_segmentado.py` y `anclas_al3.png` junto al controlador. Conserva la capa Pillow y añade una capa Python 3.13 ARM64 con `opencv-python-headless==4.13.0.92` y `numpy==2.3.5` en el directorio `python/` de la capa. Las capturas ambiguas quedan en revisión. Con dos decimales, `000008` corresponde a 0,08 m³, equivalentes a 80 L.

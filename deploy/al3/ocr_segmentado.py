@@ -21,10 +21,10 @@ def alinear_ruedas(image):
     gray = np.asarray(image.convert('L'))
     with Image.open(Path(__file__).with_name('anclas_al3.png')) as reference:
         atlas = np.asarray(reference)
-    matches = []
+    matches = {}
     row = 0
     margin = RADIO_BUSQUEDA
-    for x, y, width, height in ANCLAS:
+    for index, (x, y, width, height) in enumerate(ANCLAS):
         tile = atlas[row:row + height, :width]
         row += height
         search = gray[y - margin:y + height + margin, x - margin:x + width + margin]
@@ -32,23 +32,33 @@ def alinear_ruedas(image):
         search = cv2.GaussianBlur(search, (7, 7), 1.5)
         _, score, _, (left, top) = cv2.minMaxLoc(cv2.matchTemplate(search, template, cv2.TM_CCOEFF_NORMED))
         if score >= .95:
-            matches.append((left - margin, top - margin))
+            matches[index] = (left - margin, top - margin)
     if len(matches) < 2:
         return None
-    horizontal = median(x for x, _ in matches)
-    vertical = median(y for _, y in matches)
-    agreeing = [(x, y) for x, y in matches if abs(x - horizontal) <= 5 and abs(y - vertical) <= 5]
+
+    # The outer marks distinguish the lowered edge from an ambiguous middle match.
+    if 0 in matches and 2 in matches:
+        left_x, left_y = matches[0]
+        right_x, right_y = matches[2]
+        if (-6 <= left_x <= 13 and -6 <= right_x <= 13 and abs(left_x - right_x) <= 5
+                and 7 <= left_y <= 13 and -4 <= right_y <= 8 and 4 <= left_y - right_y <= 10):
+            return 22, 9
+
+    horizontal = median(x for x, _ in matches.values())
+    vertical = median(y for _, y in matches.values())
+    agreeing = [(x, y) for x, y in matches.values() if abs(x - horizontal) <= 5 and abs(y - vertical) <= 5]
     if len(agreeing) < 2 or not -6 <= horizontal <= 13 or not -10 <= vertical <= 8:
         return None
-    return 5 if horizontal < 4 else 22
+    return (5 if horizontal < 4 else 22), 0
 
 
 def aislar_tinta(wide, index, mode, offset):
     top_x, bottom_x, width, top, bottom = GLYPHS[index]
-    top_x += offset
-    bottom_x += offset
-    top -= 3
-    bottom += 2
+    horizontal, vertical = offset
+    top_x += horizontal
+    bottom_x += horizontal
+    top += vertical - 3
+    bottom += vertical + 2
     quad = (top_x, top, bottom_x, bottom, bottom_x + width, bottom, top_x + width, top)
     tile = wide.transform((104, 126), Image.Transform.QUAD, quad, Image.Resampling.BICUBIC)
     red, green, blue = cv2.split(np.asarray(tile))

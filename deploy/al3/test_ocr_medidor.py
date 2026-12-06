@@ -58,13 +58,24 @@ class LecturaSegmentadaTest(unittest.TestCase):
 
     def test_recorte_responde_al_desplazamiento_de_la_ventana(self):
         with Image.open(Path(__file__).with_name('anclas_al3.png')) as anchors:
-            for movement, crop in ((0, 5), (7, 22), (22, None)):
+            for movement, crop in ((0, (5, 0)), (7, (22, 0)), (22, None)):
                 photo = Image.new('RGB', (1600, 1200), (70, 70, 70))
                 row = 0
                 for x, y, width, height in ANCLAS:
                     photo.paste(anchors.crop((0, row, width, row + height)), (x + movement, y))
                     row += height
                 self.assertEqual(alinear_ruedas(photo), crop)
+
+    def test_compensa_desnivel_izquierdo_aunque_cambie_el_recorte_horizontal(self):
+        with Image.open(Path(__file__).with_name('anclas_al3.png')) as anchors:
+            for movements in (((3, 9), (3, 3), (3, 2)), ((7, 9), (7, 3), (7, 2)),
+                              ((9, 10), (1, 3), (7, 3))):
+                photo = Image.new('RGB', (1600, 1200), (70, 70, 70))
+                row = 0
+                for (x, y, width, height), (horizontal, vertical) in zip(ANCLAS, movements):
+                    photo.paste(anchors.crop((0, row, width, row + height)), (x + horizontal, y + vertical))
+                    row += height
+                self.assertEqual(alinear_ruedas(photo), (22, 9))
 
     def test_rechaza_si_no_se_ve_el_marco(self):
         self.assertIsNone(alinear_ruedas(Image.new('RGB', (1600, 1200), 'black')))
