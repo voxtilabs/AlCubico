@@ -381,3 +381,18 @@ test('bandeja: bandeja + adaptadorZernio end-to-end con fetch fake', async () =>
   assert.equal(out.estado, 'enviado');
   assert.equal(b.detalle(r.casoId).salidas[0].proveedorMensajeId, 'zm-99');
 });
+
+// --- regresion: bug de salidaId colisionando por reloj ---
+test('regresion: dos responder con el mismo texto NO pierden la segunda salida', async () => {
+  const { crearBandeja } = require('../lib/bandeja.js');
+  const envios = [];
+  const b = crearBandeja({ envio: async (m) => { envios.push(m); return { proveedorMensajeId: 'wamid-' + envios.length }; } });
+  const ent = b.entrante(waPayload({ messageId: 'rm1', text: 'hola' }));
+  assert.equal(ent.duplicado, false);
+  const casoId = ent.casoId;
+  const r1 = await b.responder(casoId, { texto: 'misma respuesta', canal: 'whatsapp', actor: 'agent', verificado: true });
+  const r2 = await b.responder(casoId, { texto: 'misma respuesta', canal: 'whatsapp', actor: 'agent', verificado: true });
+  assert.notEqual(r1.salidaId, r2.salidaId, 'las dos salidas deben tener id distinto');
+  assert.equal(b.detalle(casoId).salidas.length, 2, 'no se pierde ninguna de las dos respuestas');
+  assert.equal(envios.length, 2, 'se enviaron las dos');
+});
