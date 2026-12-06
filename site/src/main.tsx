@@ -1,3 +1,4 @@
+import { EnviosCaso } from './EnviosCaso';
 import { Access, type Session } from './Access';
 import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -617,6 +618,7 @@ function AdminCaseFicha({ item, append, readOnly, onBack }: {
           </div>
           {blocked ? <div className="human-review-note"><ShieldCheck size={15} /><span>Cargo detenido hasta validar la evidencia. No se estima el dígito faltante.</span></div> : null}
         </section>
+        <EnviosCaso caseId={item.caseId} />
         <section className="detail-section" aria-labelledby="ficha-action-title">
           <div className="section-title"><h3 id="ficha-action-title" tabIndex={-1}>Siguiente acción</h3></div>
           <dl className="ficha-kv">
