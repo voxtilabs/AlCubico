@@ -16,12 +16,17 @@ y la atención al cliente comparten **un mismo identificador de caso**:
 ## Estructura
 
 ```
-docs/        Contrato de datos y fixtures sintéticos
+docs/        Contrato de datos, fixtures sintéticos e infraestructura
 site/        Mockup HTML accesible (mobile-first, estilos propios)
 lib/         Lógica de validación de lecturas (usada por tests y contrato)
 test/        Pruebas con node:test (sin dependencias externas)
 Jenkinsfile  Pipeline declarativo (main, poll SCM H/5)
 ```
+
+## Infraestructura
+
+Ver [`docs/INFRAESTRUCTURA.md`](docs/INFRAESTRUCTURA.md) para el diagrama completo
+(Jenkins multibranch en la VPS, nginx y staging en `http://vox4u.voxtilabs.cl/waterx/`).
 
 ## Comandos
 
