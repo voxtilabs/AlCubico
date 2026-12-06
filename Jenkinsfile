@@ -24,7 +24,7 @@ pipeline {
       steps {
         echo 'Instalando herramientas de desarrollo fijadas por pnpm-lock.yaml'
         sh 'node --version'
-        sh 'corepack enable'
+        sh 'pnpm --version'
         sh 'pnpm install --frozen-lockfile'
       }
     }
