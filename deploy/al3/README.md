@@ -2,6 +2,8 @@
 
 La cuenta `WX-000001` consulta el medidor `al3-meter-01` en AWS Ohio. El servicio local responde en el puerto 3101 y usa `AL3_TELEMETRIA_AWS_URL` para consultar el lector de 30 días. Las credenciales `telemetria-token` y `lector-token` las entrega systemd. `AL3_PORTAL_AUTH_PORT` corresponde al puerto local del servidor de acceso que atiende el portal activo.
 
+El lector de AWS del piloto conserva su vista durante 15 segundos y el servicio consulta el origen cada 20 segundos. La Oficina muestra la última captura recibida y la última lectura validada con sus fechas propias.
+
 El proxy publica `/demo-alcubico/api/telemetria` y `/demo-alcubico/api/telemetria/foto/` hacia `/api/telemetria/cliente` y `/api/telemetria/cliente/foto/`, respectivamente. La cookie se verifica contra `/api/auth/me` antes de enviar el diario o una foto. El número de cliente del piloto y las referencias a fotos solo se incluyen en esa vista.
 
 ## Evidencia privada de S3
