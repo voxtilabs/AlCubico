@@ -14,6 +14,7 @@ export type TelemetriaOficina = {
   capturasValidas: number;
   capturasEnRevision: number;
   ultimaLectura: { fecha: string; confianza: number | null } | null;
+  ultimaCaptura: { fecha: string; estado: 'validada' | 'revision' } | null;
   historial: { fecha: string; litros: number | null; validas: number; revision: number }[];
   fotos: { id: string; fecha: string; estado: 'validada' | 'revision' }[];
   tarifa: {

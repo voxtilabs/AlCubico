@@ -104,6 +104,9 @@
 .oc-meter-values dt, .oc-meter-rates dt { color: var(--text-muted); font-size: .8125rem; }
 .oc-meter-values dd { margin-top: 3px; font-size: 1.25rem; font-weight: 650; }
 .oc .oc-meter-details { margin-top: 11px; }
+.oc-meter .oc-meter-times { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 11px; }
+.oc-meter-times dt { color: var(--text-muted); font-size: .8125rem; }
+.oc-meter-times dd { font-weight: 650; }
 .oc-meter-tariff { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border); }
 .oc-meter-tariff a { color: var(--action-text); text-underline-offset: .2em; }
 .oc-meter-tariff .oc-meter-rates { margin-top: 10px; }

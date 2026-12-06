@@ -246,8 +246,13 @@ function MeterSummary({ data, failed, retry }: ReturnType<typeof useTelemetriaOf
       <p className="oc-meter-details">
         AWS OCR · {data.capturasValidas} capturas válidas · {data.capturasEnRevision} en revisión
         {' · '}Cobertura de {data.diasConCobertura} {data.diasConCobertura === 1 ? 'día' : 'días'}
-        {data.ultimaLectura && <> · Última lectura válida <DateLabel date={data.ultimaLectura.fecha} withTime /></>}
       </p>
+      {(data.ultimaCaptura || data.ultimaLectura) && <dl className="oc-meter-times">
+        {data.ultimaCaptura && <div><dt>Última foto recibida por AWS</dt>
+          <dd><DateLabel date={data.ultimaCaptura.fecha} withTime /> · {data.ultimaCaptura.estado === 'validada' ? 'Validada' : 'En revisión'}</dd></div>}
+        {data.ultimaLectura && <div><dt>Última lectura validada</dt>
+          <dd><DateLabel date={data.ultimaLectura.fecha} withTime /></dd></div>}
+      </dl>}
       <p className="oc-meter-details">{data.cierreMes.consumoProyectadoLitros === null
         ? 'Se requieren más días con lecturas válidas para estimar el cobro del mes.'
         : 'Consumo proyectado al cierre ' + liters(data.cierreMes.consumoProyectadoLitros) + '.'}</p>
@@ -280,10 +285,15 @@ function MeterHistory({ data, failed }: { data: TelemetriaOficina | null; failed
 function AwsMeterPhotos({ data, failed }: { data: TelemetriaOficina | null; failed: boolean }) {
   if (!data?.fotos.length) return <p className="oc-empty">{data ? 'No hay fotos disponibles en AWS.'
     : failed ? 'No pudimos consultar las fotos de AWS.' : 'Consultando fotos del medidor…'}</p>;
-  return <ul className="oc-photos" role="list">{data.fotos.map(photo => <li key={photo.id}>
+  const newestPhoto = Math.max(...data.fotos.map(photo => Date.parse(photo.fecha)));
+  const galleryBehind = data.ultimaCaptura && Date.parse(data.ultimaCaptura.fecha) - newestPhoto > 60_000;
+  return <>
+    {galleryBehind && <p className="oc-empty" role="status">La galería todavía no incluye la última foto que recibió AWS.</p>}
+    <ul className="oc-photos" role="list">{data.fotos.map(photo => <li key={photo.id}>
     <MeterPhoto at={photo.fecha} src={endpointTelemetria + '/foto/' + encodeURIComponent(photo.id) + '.jpg'}
       detail={photo.estado === 'validada' ? 'Lectura validada' : 'Captura en revisión'} withTime />
-  </li>)}</ul>;
+    </li>)}</ul>
+  </>;
 }
 
 function MeterPhoto({ at, src, detail, withTime }: { at: string; src: string; detail: ReactNode; withTime?: boolean }) {
