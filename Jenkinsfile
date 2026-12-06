@@ -1,6 +1,7 @@
 // AlCubico — React/Vite frontend + TypeScript backend; repo tecnico WaterX.
 // main y feat/* con sondeo SCM H/5.
-// Setup -> Typecheck + unit tests -> Vite build + smoke -> Archive. Publish en main.
+// Setup -> Typecheck -> unit tests -> Vite build + smoke -> Archive. Publish en main.
+// La rama de diseño archiva su vista previa de frontend entre Typecheck y unit tests.
 // Staging: copia el artefacto a /var/www/vox4u-public/waterx (nginx).
 // DNS de al3.voxtilabs.cl aun debe apuntar a la VPS.
 
@@ -39,15 +40,35 @@ pipeline {
       }
     }
 
+    stage('Typecheck') {
+      steps {
+        echo 'Typecheck estricto en Node 24'
+        sh 'pnpm typecheck'
+      }
+    }
+
+    stage('Archive Frontend Preview') {
+      when { branch pattern: 'feat/al3-diseno-portales', comparator: 'EQUALS' }
+      steps {
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', catchInterruptions: false) {
+          echo 'Construyendo y verificando la vista previa de frontend para /demo-alcubico/'
+          sh 'pnpm build --base=/demo-alcubico/'
+          sh 'node tools/pack.js'
+          sh 'node scripts/smoke.cjs'
+          archiveArtifacts artifacts: 'dist/**', fingerprint: true, allowEmptyArchive: false
+        }
+      }
+    }
+
     stage('Validate') {
       steps {
-        echo 'Typecheck estricto + suite de pruebas en Node 24'
-        sh 'pnpm typecheck'
+        echo 'Suite de pruebas en Node 24'
         sh 'pnpm test'
       }
     }
 
     stage('Build and Package') {
+      when { not { branch pattern: 'feat/al3-diseno-portales', comparator: 'EQUALS' } }
       steps {
         echo 'Construyendo frontend Vite/React y sellando artefacto dist/'
         sh 'pnpm build'
@@ -57,6 +78,7 @@ pipeline {
     }
 
     stage('Archive') {
+      when { not { branch pattern: 'feat/al3-diseno-portales', comparator: 'EQUALS' } }
       steps {
         echo 'Archivando artefacto verificado'
         archiveArtifacts artifacts: 'dist/**', fingerprint: true, allowEmptyArchive: false
