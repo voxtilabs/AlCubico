@@ -2,9 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { crearAgente, TOOLS, ejecutarTool, NOMBRES_TOOLS, MAX_ITERACIONES } = require('../lib/agente.js');
+const { crearAgente, TOOLS, ejecutarTool, NOMBRES_TOOLS, MAX_ITERACIONES } = require('../lib/agente.ts');
 const CONTRATO = require('../contracts/mistral-tools.json');
-const { crearIngesta } = require('../lib/ingesta.js');
+const { crearIngesta } = require('../lib/ingesta.ts');
 
 // Clave FALSA, sintética como el resto de los fixtures: jamás un secreto real.
 const API_KEY = 'FAKE-clave-mistral-solo-para-tests';

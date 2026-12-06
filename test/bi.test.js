@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Tests del panel BI del administrador (lib/bi.js).
+ * Tests del panel BI del administrador (lib/bi.ts).
  *
  * Cubre: cada métrica con datos falsos inyectados, resolución determinista de
  * preguntas a UNA métrica del catálogo, `sin_metrica` cuando no corresponde,
@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { crearBI, METRICAS } = require('../lib/bi.js');
+const { crearBI, METRICAS } = require('../lib/bi.ts');
 
 // ---- fakes inyectables --------------------------------------------------
 
@@ -267,7 +267,7 @@ test('bi: metricas() devuelve nombre y descripcion de cada métrica', () => {
 // ---- seguridad: la pregunta no genera SQL/código -------------------------
 
 test('bi: el módulo no usa eval ni new Function', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'bi.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'bi.ts'), 'utf8');
   assert.ok(!/\beval\s*\(/.test(src), 'no debe usar eval');
   assert.ok(!/new\s+Function\s*\(/.test(src), 'no debe usar new Function');
 });

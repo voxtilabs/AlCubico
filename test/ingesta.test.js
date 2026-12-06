@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { crearIngesta } = require('../lib/ingesta.js');
+const { crearIngesta } = require('../lib/ingesta.ts');
 const base = { accountId:'WX-1', captureId:'cap-1', takenAt:'2026-12-01T00:00:00.000Z', value:128, unit:'m3', evidence:{type:'photo',legible:true,hash:'h1'} };
 test('ingesta: registra y es idempotente con contenido identico', () => {
   const ing = crearIngesta();

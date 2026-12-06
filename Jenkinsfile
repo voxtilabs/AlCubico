@@ -1,6 +1,6 @@
-// WaterX — pipeline declarativo.
+// WaterX — pipeline declarativo TypeScript.
 // main y feat/* con sondeo SCM H/5.
-// Validate -> Package -> Archive + smoke. Publish a staging SOLO en main.
+// Validate (tests + typecheck) -> Package -> Archive + smoke. Publish SOLO en main.
 // Staging: copia el artefacto a /var/www/vox4u-public/waterx (nginx).
 
 pipeline {
@@ -20,10 +20,19 @@ pipeline {
   }
 
   stages {
+    stage('Setup TypeScript') {
+      steps {
+        echo 'Instalando herramientas de desarrollo fijadas por pnpm-lock.yaml'
+        sh 'node --version'
+        sh 'corepack enable'
+        sh 'pnpm install --frozen-lockfile'
+      }
+    }
+
     stage('Validate') {
       steps {
-        echo 'Corriendo pruebas (node --test, sin dependencias)'
-        sh 'node --version'
+        echo 'Typecheck estricto + suite de pruebas en Node 24'
+        sh 'pnpm typecheck'
         sh 'node --test'
       }
     }

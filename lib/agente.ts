@@ -1,7 +1,20 @@
 'use strict';
 
+
 /**
  * WaterX — agente de atención con Mistral (function-calling).
+ *
+ * Decisión de migración a TypeScript (rama ts-b-bandeja):
+ * - Se mantiene `module.exports` y `require` (CommonJS) para no romper a los
+ *   otros módulos de `lib/` y a los agentes que migran en paralelo. Node 24
+ *   ejecuta `.ts` nativamente (type-stripping): los tipos no agregan runtime.
+ * - La firma exportada NO cambia (`crearAgente`, `TOOLS`, `ejecutarTool`,
+ *   `consultarLectura`, `consultarCargo`, `abrirCaso`, `agregarNota`,
+ *   `NOMBRES_TOOLS`, `MAX_ITERACIONES`).
+ * - `require('./cargo.ts')` conserva CommonJS sobre el modulo ya migrado.
+ * - Solo `export type` (se borra en runtime); NADA de `enum` (uniones de
+ *   strings).
+ * - La apiKey NO se hardcodea: se inyecta por `deps.apiKey` (se conserva).
  *
  * Módulo CommonJS, sin dependencias externas: usa el `fetch` global si está
  * disponible (Node 18+) y recibe `fetchImpl` inyectable para pruebas.
@@ -18,14 +31,96 @@
  * - lib/bandeja.js  → (otra rama) no se importa aquí; se inyecta como dep.
  */
 
-const { calcularCargo } = require('./cargo.js');
+const { calcularCargo } = require('./cargo.ts');
 
 /** Catálogo de tools (contrato OpenAPI/Mistral). No se duplica a mano. */
 const TOOLS = require('../contracts/mistral-tools.json');
 
+/** Una tool en formato function-calling (subconjunto del contrato Mistral). */
+export type Tool = {
+  type: 'function';
+  function: {
+    name: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+  };
+};
+
+/** Mensaje del protocolo Mistral/OpenAI (roles system/user/assistant/tool). */
+export type MensajeMistral = {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content?: string | null;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+  name?: string;
+};
+
+/** Llamada a tool que pide el modelo. */
+export type ToolCall = {
+  id?: string;
+  type?: string;
+  function?: {
+    name?: string;
+    arguments?: unknown;
+  };
+};
+
+/** Argumentos de una tool: objeto plano (o {} si no parseable). */
+export type ArgsTool = Record<string, unknown>;
+
+/** Error de dominio con `code`. */
+export type ErrorConCodigo = Error & { code?: string };
+
+/** Lectura tal como la expone lib/ingesta.js. */
+export type Lectura = {
+  accountId?: string;
+  captureId?: string;
+  takenAt?: string;
+  value?: number;
+  unit?: string;
+  evidence?: { type?: string; legible?: boolean; hash?: string };
+};
+
+/** Resultado de `responder` del agente. */
+export type ResultadoResponder = {
+  texto: string;
+  toolsUsadas: string[];
+  iteraciones: number;
+};
+
+/** Resultado posible de `ejecutarTool` (forma laxa a propósito). */
+export type ResultadoTool = Record<string, unknown>;
+
+/** Dependencias inyectables del agente. */
+export type DepsAgente = {
+  apiKey?: string;
+  modelo?: string;
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+  ingesta?: { listar(accountId?: string): Lectura[] };
+  casos?: {
+    abrir(payload: { accountId?: string; subject?: string; canal?: string; actor: string }): { caseId: string; status: string };
+    agregarNota(caseId: string, nota: { canal?: string; actor: string; nota?: string; verificado: boolean }): { agregado?: boolean };
+  };
+  bandeja?: { abrir(args: ArgsTool): { caseId: string; status: string } };
+  tarifa?: number;
+  tarifaDe?: (accountId?: string) => number | undefined;
+  tarifas?: Record<string, number | undefined>;
+};
+
+/** Agente creado por `crearAgente`. */
+export type Agente = {
+  TOOLS: Tool[];
+  consultar_lectura(accountId?: string): ResultadoTool;
+  consultar_cargo(accountId?: string, periodo?: string): ResultadoTool;
+  abrir_caso(accountId?: string, subject?: string, canal?: string): ResultadoTool;
+  agregar_nota(caseId?: string, nota?: string, canal?: string): ResultadoTool;
+  responder(mensaje?: unknown, contexto?: unknown): Promise<ResultadoResponder>;
+};
+
 /** Nombres permitidos, derivados del contrato (defensa en profundidad). */
 const NOMBRES_TOOLS = new Set(
-  TOOLS.map((t) => (t && t.function ? t.function.name : undefined)).filter(Boolean)
+  (TOOLS as Tool[]).map((t) => (t && t.function ? t.function.name : undefined)).filter(Boolean)
 );
 
 /** Máximo de llamadas al modelo por respuesta (1 tool-loop = 1 iteración). */
@@ -43,23 +138,23 @@ const SYSTEM_PROMPT =
 // Helpers
 // ---------------------------------------------------------------------------
 
-function crearError(code, message) {
-  const err = new Error(message);
+function crearError(code: string, message: string): ErrorConCodigo {
+  const err = new Error(message) as ErrorConCodigo;
   err.code = code;
   return err;
 }
 
-function esObjeto(v) {
+function esObjeto(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
 /** Una lectura es legible si su evidencia lo marca explícitamente. */
-function esLegible(lectura) {
-  return Boolean(lectura && esObjeto(lectura.evidence) && lectura.evidence.legible === true);
+function esLegible(lectura: unknown): boolean {
+  return Boolean(lectura && esObjeto(lectura) && esObjeto(lectura.evidence) && lectura.evidence.legible === true);
 }
 
 /** JSON seguro para el mensaje role:'tool' (nunca lanza por ciclos/BigInt). */
-function serializar(valor) {
+function serializar(valor: unknown): string {
   if (valor === undefined) return 'null';
   try {
     return JSON.stringify(valor);
@@ -69,11 +164,11 @@ function serializar(valor) {
 }
 
 /** Tarifa inyectable por deps; sin default para no inventar montos. */
-function resolverTarifa(deps, accountId) {
+function resolverTarifa(deps: DepsAgente, accountId?: string): number | undefined {
   if (typeof deps.tarifa === 'number') return deps.tarifa;
   if (typeof deps.tarifaDe === 'function') return deps.tarifaDe(accountId);
-  if (esObjeto(deps.tarifas) && deps.tarifas[accountId] !== undefined) {
-    return deps.tarifas[accountId];
+  if (esObjeto(deps.tarifas) && deps.tarifas[accountId as string] !== undefined) {
+    return deps.tarifas[accountId as string];
   }
   return undefined; // cargo.calcularCargo -> tarifa_invalida (nunca inventa)
 }
@@ -82,7 +177,7 @@ function resolverTarifa(deps, accountId) {
  * Parsea los argumentos de un tool_call. Acepta string JSON o el objeto ya
  * presente; ante JSON inválido devuelve {} (la tool decide qué falta).
  */
-function parsearArgumentos(toolCall) {
+function parsearArgumentos(toolCall: ToolCall | undefined): ArgsTool {
   const raw = toolCall && toolCall.function ? toolCall.function.arguments : undefined;
   if (raw === undefined || raw === null || raw === '') return {};
   if (esObjeto(raw)) return raw;
@@ -103,12 +198,10 @@ function parsearArgumentos(toolCall) {
 
 /**
  * Última lectura de la cuenta.
- * @param {{accountId?: string}} args
- * @param {{ingesta?: {listar: Function}}} deps
- * @returns {object} lectura o { error: 'sin_lecturas' }
+ * @returns lectura o { error: 'sin_lecturas' }
  */
-function consultarLectura(args, deps) {
-  const accountId = args ? args.accountId : undefined;
+function consultarLectura(args: ArgsTool | undefined, deps: DepsAgente | undefined): Lectura | ResultadoTool {
+  const accountId = args ? (args.accountId as string | undefined) : undefined;
   const ingesta = deps && deps.ingesta;
   const lecturas = ingesta && typeof ingesta.listar === 'function'
     ? ingesta.listar(accountId)
@@ -123,13 +216,11 @@ function consultarLectura(args, deps) {
  * Cargo del periodo a partir de las DOS ÚLTIMAS lecturas de la cuenta.
  * Si no hay dos, o alguna no es legible, o no hay tarifa, NUNCA inventa un
  * monto: devuelve { ok:false, razon:... }.
- * @param {{accountId?: string, periodo?: string}} args
- * @param {object} deps
- * @returns {object} resultado de cargo.calcularCargo
+ * @returns resultado de cargo.calcularCargo
  */
-function consultarCargo(args, deps) {
+function consultarCargo(args: ArgsTool | undefined, deps: DepsAgente | undefined): ResultadoTool {
   const d = deps || {};
-  const accountId = args ? args.accountId : undefined;
+  const accountId = args ? (args.accountId as string | undefined) : undefined;
   const ingesta = d.ingesta;
   const lecturas = ingesta && typeof ingesta.listar === 'function'
     ? ingesta.listar(accountId)
@@ -152,11 +243,9 @@ function consultarCargo(args, deps) {
 
 /**
  * Abre un caso (no modifica lecturas ni cargos) y devuelve su caseId.
- * @param {{accountId?: string, subject?: string, canal?: string}} args
- * @param {object} deps
  * @returns {{ok: true, caseId: string, status: string}}
  */
-function abrirCaso(args, deps) {
+function abrirCaso(args: ArgsTool | undefined, deps: DepsAgente | undefined): ResultadoTool {
   const d = deps || {};
   const a = args || {};
   const casos = d.casos;
@@ -164,9 +253,9 @@ function abrirCaso(args, deps) {
   // Preferimos casos.abrir (firma conocida); si no, un bandeja.abrir inyectado.
   if (casos && typeof casos.abrir === 'function') {
     const caso = casos.abrir({
-      accountId: a.accountId,
-      subject: a.subject,
-      canal: a.canal,
+      accountId: a.accountId as string | undefined,
+      subject: a.subject as string | undefined,
+      canal: a.canal as string | undefined,
       actor: 'agent'
     });
     return { ok: true, caseId: caso.caseId, status: caso.status };
@@ -181,21 +270,19 @@ function abrirCaso(args, deps) {
 /**
  * Agrega una nota verificada a un caso existente. Propaga errores del store
  * (p.ej. code 'no_existe' / 'no_verificado').
- * @param {{caseId?: string, nota?: string, canal?: string}} args
- * @param {object} deps
  * @returns {{ok: true, agregado: boolean}}
  */
-function agregarNota(args, deps) {
+function agregarNota(args: ArgsTool | undefined, deps: DepsAgente | undefined): ResultadoTool {
   const d = deps || {};
   const a = args || {};
   const casos = d.casos;
   if (!casos || typeof casos.agregarNota !== 'function') {
     throw crearError('sin_casos', 'agregar_nota: no hay deps.casos.agregarNota disponible');
   }
-  const resultado = casos.agregarNota(a.caseId, {
-    canal: a.canal,
+  const resultado = casos.agregarNota(a.caseId as string, {
+    canal: a.canal as string | undefined,
     actor: 'agent',
-    nota: a.nota,
+    nota: a.nota as string | undefined,
     verificado: true
   });
   return { ok: true, agregado: Boolean(resultado && resultado.agregado) };
@@ -204,12 +291,8 @@ function agregarNota(args, deps) {
 /**
  * Ejecuta una tool local por nombre. Pura: sin red, sin estado oculto.
  * Lanza en tools de escritura cuando el store rechaza; nunca inventa datos.
- * @param {string} nombre
- * @param {object} args
- * @param {object} deps
- * @returns {object}
  */
-function ejecutarTool(nombre, args, deps) {
+function ejecutarTool(nombre: unknown, args: ArgsTool | undefined, deps: DepsAgente | undefined): ResultadoTool {
   const d = deps || {};
   switch (nombre) {
     case 'consultar_lectura':
@@ -235,18 +318,10 @@ function ejecutarTool(nombre, args, deps) {
 /**
  * Crea el agente de Mistral con function-calling.
  *
- * @param {object} deps
- * @param {string} [deps.apiKey]
- * @param {string} [deps.modelo='mistral-small-latest']
- * @param {string} [deps.baseUrl='https://api.mistral.ai/v1']
- * @param {Function} [deps.fetchImpl] fetch inyectable (default global fetch)
- * @param {object} [deps.ingesta] lector de lecturas (listar)
- * @param {object} [deps.casos] store de casos (abrir/agregarNota)
- * @param {object} [deps.bandeja] bandeja opcional (abrir)
- * @param {number} [deps.tarifa] tarifa CLP por m3 (o deps.tarifaDe/deps.tarifas)
- * @returns {object} agente con tools + responder
+ * deps.apiKey se inyecta (NUNCA se hardcodea); deps.fetchImpl es inyectable
+ * (default global fetch).
  */
-function crearAgente(deps) {
+function crearAgente(deps?: DepsAgente): Agente {
   const d = deps || {};
   const modelo = d.modelo || 'mistral-small-latest';
   const baseUrl = String(d.baseUrl || 'https://api.mistral.ai/v1').replace(/\/+$/, '');
@@ -257,15 +332,15 @@ function crearAgente(deps) {
   const url = baseUrl + '/chat/completions';
 
   /** Arma messages a partir del mensaje del usuario + contexto opcional. */
-  function armarMensajes(mensaje, contexto) {
-    const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+  function armarMensajes(mensaje: unknown, contexto: unknown): MensajeMistral[] {
+    const messages: MensajeMistral[] = [{ role: 'system', content: SYSTEM_PROMPT }];
 
     if (Array.isArray(contexto)) {
-      messages.push(...contexto);
+      messages.push(...(contexto as MensajeMistral[]));
     } else if (typeof contexto === 'string') {
       if (contexto.trim()) messages.push({ role: 'system', content: contexto });
     } else if (esObjeto(contexto)) {
-      if (Array.isArray(contexto.messages)) messages.push(...contexto.messages);
+      if (Array.isArray(contexto.messages)) messages.push(...(contexto.messages as MensajeMistral[]));
       if (typeof contexto.sistema === 'string' && contexto.sistema.trim()) {
         messages.push({ role: 'system', content: contexto.sistema });
       }
@@ -276,7 +351,7 @@ function crearAgente(deps) {
   }
 
   /** POST {baseUrl}/chat/completions con {model, messages, tools, tool_choice}. */
-  async function llamarModelo(messages) {
+  async function llamarModelo(messages: MensajeMistral[]): Promise<unknown> {
     if (!fetchImpl) {
       throw crearError('sin_fetch', 'agente: no hay fetch disponible');
     }
@@ -291,7 +366,7 @@ function crearAgente(deps) {
         body: JSON.stringify({ model: modelo, messages, tools: TOOLS, tool_choice: 'auto' })
       });
     } catch (e) {
-      throw crearError('mistral_red', 'mistral_red: ' + (e && e.message ? e.message : String(e)));
+      throw crearError('mistral_red', 'mistral_red: ' + (e && (e as Error).message ? (e as Error).message : String(e)));
     }
     if (!res || res.ok === false) {
       throw crearError('mistral_http', 'mistral_http: HTTP ' + (res ? res.status : 'sin respuesta'));
@@ -302,21 +377,18 @@ function crearAgente(deps) {
     return res;
   }
 
-  function extraerMensaje(data) {
-    if (!data || !Array.isArray(data.choices) || data.choices.length === 0) return null;
-    const choice = data.choices[0];
+  function extraerMensaje(data: unknown): MensajeMistral | null {
+    if (!data || !Array.isArray((data as { choices?: unknown }).choices) || (data as { choices: unknown[] }).choices.length === 0) return null;
+    const choice = (data as { choices: { message?: MensajeMistral; delta?: MensajeMistral }[] }).choices[0];
     return choice.message || choice.delta || null;
   }
 
   /**
    * Responde a un mensaje usando Mistral + tools locales.
-   * @param {string} mensaje
-   * @param {*} [contexto]
-   * @returns {Promise<{texto: string, toolsUsadas: string[], iteraciones: number}>}
    */
-  async function responder(mensaje, contexto) {
+  async function responder(mensaje?: unknown, contexto?: unknown): Promise<ResultadoResponder> {
     const messages = armarMensajes(mensaje, contexto);
-    const toolsUsadas = [];
+    const toolsUsadas: string[] = [];
     let texto = '';
     let iteraciones = 0;
 
@@ -330,7 +402,7 @@ function crearAgente(deps) {
         break;
       }
 
-      const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+      const toolCalls: ToolCall[] = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
 
       if (toolCalls.length === 0) {
         // Texto directo: se devuelve sin ejecutar tools.
@@ -348,19 +420,19 @@ function crearAgente(deps) {
       for (const tc of toolCalls) {
         const nombre = tc && tc.function ? tc.function.name : undefined;
         const args = parsearArgumentos(tc);
-        let resultado;
+        let resultado: ResultadoTool;
 
         if (!NOMBRES_TOOLS.has(nombre)) {
           // Seguridad: tool fuera del contrato → no se ejecuta.
           resultado = { error: 'tool_no_permitida', nombre: nombre === undefined ? null : String(nombre) };
         } else {
-          toolsUsadas.push(nombre);
+          toolsUsadas.push(nombre as string);
           try {
             resultado = ejecutarTool(nombre, args, d);
           } catch (e) {
             resultado = {
-              error: (e && e.code) ? e.code : 'error',
-              message: e && e.message ? e.message : String(e)
+              error: (e && (e as ErrorConCodigo).code) ? (e as ErrorConCodigo).code : 'error',
+              message: e && (e as Error).message ? (e as Error).message : String(e)
             };
           }
         }
@@ -380,10 +452,10 @@ function crearAgente(deps) {
 
   return {
     TOOLS,
-    consultar_lectura: (accountId) => ejecutarTool('consultar_lectura', { accountId }, d),
-    consultar_cargo: (accountId, periodo) => ejecutarTool('consultar_cargo', { accountId, periodo }, d),
-    abrir_caso: (accountId, subject, canal) => ejecutarTool('abrir_caso', { accountId, subject, canal }, d),
-    agregar_nota: (caseId, nota, canal) => ejecutarTool('agregar_nota', { caseId, nota, canal }, d),
+    consultar_lectura: (accountId?: string) => ejecutarTool('consultar_lectura', { accountId }, d),
+    consultar_cargo: (accountId?: string, periodo?: string) => ejecutarTool('consultar_cargo', { accountId, periodo }, d),
+    abrir_caso: (accountId?: string, subject?: string, canal?: string) => ejecutarTool('abrir_caso', { accountId, subject, canal }, d),
+    agregar_nota: (caseId?: string, nota?: string, canal?: string) => ejecutarTool('agregar_nota', { caseId, nota, canal }, d),
     responder
   };
 }

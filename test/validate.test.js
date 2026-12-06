@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { validateReading, isBillingBlocked, isReadingShapeOk, DEFAULT_MAX_JUMP } = require('../lib/validate.js');
+const { validateReading, isBillingBlocked, isReadingShapeOk, DEFAULT_MAX_JUMP } = require('../lib/validate.ts');
 const fixtures = require('../fixtures/index.json');
 
 const byId = (id) => fixtures.readings.find((r) => r.readingId === id);

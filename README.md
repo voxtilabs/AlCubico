@@ -13,15 +13,14 @@ y la atención al cliente comparten **un mismo identificador de caso**:
 3. El cliente puede reclamar por **WhatsApp o por llamada SIP**; ambos canales
    crean/actualizan el **mismo caso** con trazabilidad (eventos con canal y actor).
 
-## Estructura
+## Stack y estructura
 
-```
-docs/        Contrato de datos, fixtures sintéticos e infraestructura
-site/        Mockup HTML accesible (mobile-first, estilos propios)
-lib/         Lógica de validación de lecturas (usada por tests y contrato)
-test/        Pruebas con node:test (sin dependencias externas)
-Jenkinsfile  Pipeline declarativo (main, poll SCM H/5)
-```
+- TypeScript nativo de Node 24; contratos y tipos explícitos en `lib/*.ts`.
+- Node `--test` ejecuta tests `.js` y `.ts`; `tsc --noEmit` aplica `strict` antes del build.
+- `package.json`/`pnpm-lock.yaml` fijan solo herramientas de desarrollo; producción sigue usando Node sin framework ni paquetes de runtime.
+- `lib/`: dominio, canales Zernio/SIP, bandeja, identidad OTP, BI y agente Mistral.
+- `site/`: mockup accesible mobile-first (todavía estático).
+- `contracts/`: OpenAPI y tools del agente; `docs/INFRAESTRUCTURA.md`: topología.
 
 ## Infraestructura
 
@@ -30,23 +29,20 @@ Ver [`docs/INFRAESTRUCTURA.md`](docs/INFRAESTRUCTURA.md) para el diagrama comple
 
 ## Comandos
 
+Requiere Node 24 y pnpm fijado en `package.json`.
+
 ```bash
-node --test            # corre la suite de pruebas (Node >= 18, cero dependencias)
-node test/smoke.js     # smoke del artefacto del sitio (usa dist/ si existe, site/ si no)
-node tools/pack.js     # empaqueta site/ en dist/ y calcula SHA-256 (no deploya)
+corepack enable
+pnpm install --frozen-lockfile
+pnpm typecheck         # TypeScript strict, sin emitir archivos
+node --test            # suite JS + TS
+node tools/pack.js     # empaqueta site/ y calcula SHA-256
+node test/smoke.js     # verifica el artefacto
 ```
 
 ## Pipeline (Jenkins)
 
-`Jenkinsfile` es declarativo, corre solo en `main` con sondeo SCM `H/5`:
-
-1. **Validate**: `node --test`.
-2. **Package**: `tools/pack.js` empaqueta el sitio en `dist/` con `SHA256SUMS`.
-3. **Archive**: archiva el artefacto y el manifest, y ejecuta `test/smoke.js`
-   contra el artefacto empaquetado.
-
-**No hay deploy.** El pipeline termina en artefacto archivado; desplegar exige
-decisión explícita fuera de este repositorio.
+El multibranch `waterx` sondea `main` y `feat/*` cada cinco minutos. Cada rama ejecuta typecheck estricto, tests, empaquetado, smoke y archiva el artefacto. **Solo `main` publica staging** en `https://vox4u.voxtilabs.cl/waterx/`.
 
 ## Notas
 

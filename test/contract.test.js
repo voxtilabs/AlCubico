@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { validateReading, isBillingBlocked } = require('../lib/validate.js');
+const { validateReading, isBillingBlocked } = require('../lib/validate.ts');
 const fixtures = require('../fixtures/index.json');
 
 // El contrato (fixtures/index.json) declara validación esperada; este test la verifica.

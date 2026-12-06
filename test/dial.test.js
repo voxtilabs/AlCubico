@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { leerDial } = require('../lib/dial.js');
+const { leerDial } = require('../lib/dial.ts');
 test('dial: digitos negros confiables + segundo metodo -> valor validado', () => {
   const r = leerDial([{pos:3,valor:8,color:'negro',confiable:true},{pos:1,valor:1,color:'negro',confiable:true},{pos:2,valor:2,color:'negro',confiable:true},{pos:4,valor:5,color:'rojo',confiable:true}], {alternativa: 128});
   assert.equal(r.estado, 'validada');

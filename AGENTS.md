@@ -6,8 +6,7 @@ Guía mínima para agentes de bajo costo trabajando en WaterX.
 
 1. **No secretos**: nada de claves, tokens ni credenciales en archivos, logs o commits.
 2. **No workflows de GitHub** ni CI externo: el pipeline es `Jenkinsfile` (main, `H/5`).
-3. **No depender de servicios** en runtime o tests: todo corre con `node --test`, cero
-   dependencias npm. No instalar paquetes.
+3. **Runtime sin dependencias externas**. Usa Node 24 nativo para `.ts`; no añadas frameworks ni paquetes de runtime. Las únicas devDependencies permitidas son TypeScript y tipos de Node fijados por `pnpm-lock.yaml`.
 4. **No copiar código privado** ni con licencias no autorizadas. Código original del proyecto.
 5. **No deploy**: el pipeline termina en artefacto archivado. Desplegar es decisión explícita humana.
 6. **No commits ni push** salvo petición explícita del humano.
@@ -17,8 +16,8 @@ Guía mínima para agentes de bajo costo trabajando en WaterX.
 - `docs/CONTRATO.md`: contrato de datos + reglas V1-V5. **Léelo antes de tocar `lib/` o `fixtures/`.**
 - `fixtures/index.json`: datos 100% sintéticos + casos esperados de validación.
 - `site/`: mockup HTML estático accesible (mobile-first). Los canales WhatsApp/SIP son demo.
-- `lib/validate.js`: lógica pura de validación de lecturas.
-- `Jenkinsfile`: pipeline declarativo (Validate → Package → Archive+smoke).
+- `lib/*.ts`: dominio WaterX; TypeScript estricto y ejecutado nativamente con Node 24.
+- `Jenkinsfile`: Jenkins multibranch (Setup → Typecheck+Tests → Package → Archive+smoke; Publish Staging solo en main).
 
 ## Tareas comunes
 

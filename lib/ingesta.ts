@@ -1,5 +1,7 @@
 'use strict';
 
+export type {};
+
 /**
  * WaterX — ingesta de lecturas con idempotencia por (accountId, captureId).
  * Módulo puro, sin dependencias.
@@ -11,28 +13,31 @@
  */
 
 const crypto = require('crypto');
+type Evidence = { type?: unknown; legible?: unknown; hash?: unknown };
+type Lectura = { readingId?: string; accountId: string; captureId: string; takenAt: string; value: number; unit: 'm3'; evidence: Evidence };
+type ErrorCode = Error & { code: string };
 
 const SEPARADOR = '\u0000';
 
-function sha256(input) {
+function sha256(input: unknown): string {
   return crypto.createHash('sha256').update(String(input), 'utf8').digest('hex');
 }
 
-function clave(accountId, captureId) {
+function clave(accountId: unknown, captureId: unknown): string {
   return String(accountId) + SEPARADOR + String(captureId);
 }
 
-function crearError(code, message) {
-  const err = new Error(message);
+function crearError(code: string, message: string): ErrorCode {
+  const err = new Error(message) as ErrorCode;
   err.code = code;
   return err;
 }
 
-function esEnteroNoNegativo(v) {
-  return Number.isInteger(v) && v >= 0;
+function esEnteroNoNegativo(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
 }
 
-function lecturaEstructuraValida(lectura) {
+function lecturaEstructuraValida(lectura: any): boolean {
   return Boolean(
     lectura
       && esEnteroNoNegativo(lectura.value)
@@ -43,23 +48,23 @@ function lecturaEstructuraValida(lectura) {
 }
 
 /** Normaliza takenAt a ISO UTC; null si no es una fecha válida. */
-function normalizarTakenAt(takenAt) {
+function normalizarTakenAt(takenAt: unknown): string | null {
   if (typeof takenAt !== 'string') return null;
   const t = Date.parse(takenAt);
   if (Number.isNaN(t)) return null;
   return new Date(t).toISOString();
 }
 
-function readingIdDe(accountId, captureId, takenAtIso) {
+function readingIdDe(accountId: unknown, captureId: unknown, takenAtIso: string): string {
   const yyyymm = takenAtIso.slice(0, 7).replace('-', ''); // UTC
   const digits = parseInt(sha256(clave(accountId, captureId)).slice(0, 12), 16) % 1e6;
   return 'R-' + yyyymm + '-' + String(digits).padStart(6, '0');
 }
 
 function crearIngesta() {
-  const registros = new Map();
+  const registros = new Map<string, Lectura>();
 
-  function registrar(lectura) {
+  function registrar(lectura: any) {
     if (!lectura || typeof lectura !== 'object') {
       throw crearError('invalido', 'lectura invalida');
     }
@@ -114,7 +119,7 @@ function crearIngesta() {
       captureId: captureId,
       takenAt: takenAtIso,
       value: lectura.value,
-      unit: 'm3',
+      unit: 'm3' as const,
       evidence: {
         type: lectura.evidence ? lectura.evidence.type : undefined,
         legible: lectura.evidence ? lectura.evidence.legible : undefined,
@@ -126,7 +131,7 @@ function crearIngesta() {
     return { creado: true, registro: registro };
   }
 
-  function obtener(accountId, captureId) {
+  function obtener(accountId: unknown, captureId: unknown): Lectura | null {
     if (accountId === undefined || accountId === null ||
         captureId === undefined || captureId === null) {
       return null;
@@ -134,7 +139,7 @@ function crearIngesta() {
     return registros.get(clave(accountId, captureId)) || null;
   }
 
-  function listar(accountId) {
+  function listar(accountId: unknown): Lectura[] {
     return Array.from(registros.values())
       .filter(r => r.accountId === accountId)
       .sort((a, b) => {
