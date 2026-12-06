@@ -52,7 +52,10 @@
   box-shadow: var(--admin-elevation);
 }
 
-.admin-sidebar .alcubico-brand { margin-inline: 8px; }
+.admin-sidebar .alcubico-brand {
+  margin-inline: 6px 0;
+  font-size: clamp(1.125rem, 1.75vw, 1.375rem);
+}
 
 .gestion-nav {
   display: flex;
