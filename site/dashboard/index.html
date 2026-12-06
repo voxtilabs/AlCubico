@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AL3 (Al Cúbico) · Gestión Hídrica Omnicanal</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/dashboard/bandeja.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand">
+        <div class="brand-mark">AL3</div>
+        <div class="brand-sub">Al Cúbico · VoxTi Labs</div>
+      </div>
+      <div class="rail-section">
+        <div class="rail-label">Canales activos</div>
+        <div class="status-item">
+          <span class="dot dot-ok" id="dot-api"></span>
+          <span>Motor AL3 / WaterX</span>
+        </div>
+        <div class="status-item">
+          <span class="dot dot-ok"></span>
+          <span>Voz SIP · Kamailio Bridge</span>
+        </div>
+        <div class="status-item">
+          <span class="dot dot-ok"></span>
+          <span>WhatsApp · Zernio</span>
+        </div>
+        <div class="status-item">
+          <span class="dot dot-ok"></span>
+          <span>Telemetría · ESP32-CAM</span>
+        </div>
+      </div>
+      <div class="rail-foot">
+        <div class="mono" id="host-tag">al3.voxtilabs.cl</div>
+        <div class="muted" id="last-sync">Sincronizando...</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1>Bandeja Omnicanal AL3</h1>
+          <div class="accent-bar"></div>
+          <p class="subtitle">Casos unificados de WhatsApp, Voz SIP y lecturas de medidor.</p>
+        </div>
+        <button class="btn-primary" id="btn-refresh" type="button">Actualizar</button>
+        <a href="/telemetria.html">Telemetría y Grafana</a>
+      </header>
+
+      <section class="metrics" aria-label="Métricas en vivo">
+        <article class="metric-card">
+          <div class="metric-label">Casos totales</div>
+          <div class="metric-value" id="m-casos">0</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Abiertos</div>
+          <div class="metric-value" id="m-abiertos">0</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">WhatsApp</div>
+          <div class="metric-value" id="m-wa">0</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Voz SIP</div>
+          <div class="metric-value" id="m-sip">0</div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Casos recientes</h2>
+          <span class="badge" id="api-state">En línea</span>
+        </div>
+        <div id="cases-container" class="cases-empty">
+          Sin eventos registrados aún. Los webhooks de WhatsApp, SIP y ESP32-CAM aparecerán aquí en tiempo real.
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
