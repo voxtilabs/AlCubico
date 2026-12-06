@@ -10,7 +10,8 @@ const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumSign
 const clp = new Intl.NumberFormat(locale, { style: 'currency', currency: 'CLP' });
 const localPeriod = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'America/Santiago' });
 const periodDate = (period: string) => new Date(`${period}-01T00:00:00Z`);
-const monthName = (period: string) => fullMonth.format(periodDate(period));
+// es-CL capitaliza todas las palabras ("Diciembre De 2026"); se deja solo la inicial en mayúscula.
+const monthName = (period: string) => { const s = fullMonth.format(periodDate(period)); return s.charAt(0).toLocaleUpperCase('es-CL') + s.slice(1).toLocaleLowerCase('es-CL'); };
 const amount = (serviceClp: string) => clp.format(BigInt(serviceClp));
 
 function currentPeriod() {

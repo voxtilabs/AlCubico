@@ -147,7 +147,8 @@
 .mx-table-details small { display: block; color: var(--text-muted); font-size: .75rem; }
 
 .mx-period-metrics { display: grid; gap: 10px; min-width: 0; }
-.mx-period-metrics > h2, .mx-month-name { text-transform: capitalize; }
+/* El nombre del mes ya viene capitalizado desde monthName; capitalize de CSS
+   pondría mayúscula también en la preposición ("Diciembre De 2026"). */
 .mx-period-metrics .mx-panel { padding: 12px 14px; }
 .mx-figure-value { margin: 4px 0; font-size: 1.5rem; font-weight: 650; letter-spacing: -.02em; }
 .mx-figure-value span { color: var(--text-body); font-size: .875rem; font-weight: 400; letter-spacing: normal; }

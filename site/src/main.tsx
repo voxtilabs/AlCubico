@@ -7,6 +7,7 @@ import { AlcubicoBrand, brandName } from './AlcubicoBrand';
 import { OficinaHeader } from './OficinaHeader';
 import { EnviosCaso } from './EnviosCaso';
 import { Access, type Session, type SessionActions } from './Access';
+import { Galeria } from './CapturasCliente';
 import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -131,7 +132,7 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
     </div>
     <div className="admin-workspace">
       <OficinaHeader mode={mode} onMode={onMode} accountLabel="Operaciones" sessionActions={sessionActions} workspaceTitle={area.label} />
-      {area.id==='metricas'? <MetricasAdmin/> : area.id==='usuarios'? (session.manageUsers ? <UsuariosAdmin/> : <main id="gestion-main" className="gestion"><h1>Acceso restringido</h1></main>) : area.id==='atencion' && !new URLSearchParams(window.location.search).get('caso') ? <WhatsAppInbox/> : area.id==='cobranza' || area.id==='lecturas' ? <GestionAdmin key={area.id} area={area.id} /> : cases
+      {area.id==='metricas'? <MetricasAdmin/> : area.id==='usuarios'? (session.manageUsers ? <UsuariosAdmin/> : <main id="gestion-main" className="gestion" tabIndex={-1}><h1>Acceso restringido</h1><p className="gestion-description">Operaciones aún no tiene habilitada la administración de accesos. Pide a administración que habilite el permiso de gestión de usuarios para esta cuenta.</p></main>) : area.id==='atencion' && !new URLSearchParams(window.location.search).get('caso') ? <WhatsAppInbox/> : area.id==='cobranza' || area.id==='lecturas' ? <GestionAdmin key={area.id} area={area.id} /> : cases
         ? <AdminPortal key={route} cases={cases} append={append} storeError={storeError}
             clearStoreError={() => setStoreError(null)} readOnly={readOnly} />
         : <main className="admin-main admin-loading" id="admin-main" tabIndex={-1}>
@@ -460,7 +461,10 @@ function AdminCaseFicha({ item, append, readOnly, onBack }: {
           </dl>
           <div className="ficha-evidence">
             <Image size={16} aria-hidden="true" />
-            <span><strong>Evidencia</strong><small>Sin archivo adjunto</small></span>
+            <div className="ficha-evidence-body">
+              <strong>Evidencia</strong>
+              <Galeria account={item.accountId} titulo={null} textoVacio="Sin archivo adjunto" />
+            </div>
           </div>
         </section>
         <section className="detail-section ficha-next" aria-labelledby="ficha-action-title">

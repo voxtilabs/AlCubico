@@ -1,7 +1,7 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import { AlertCircle } from 'lucide-react';
 import './gestion-admin.css';
-import { CapturasCliente } from './CapturasCliente';
+import { CapturasCliente, CapturasDialog } from './CapturasCliente';
 
 type Reading={accountId:string; address:string;meter:string;readingId:string;takenAt:string;legible:boolean;value:number|null;deltaM3:number|null;result:'comparable'|'ilegible'|'sin_base'|'retroceso'|'unidad';photos:number};
 type Bill={accountId:string;address:string;kind:'boleta'|'factura';folio:string;dueDate:string;totalClp:number;paymentStatus:'paid'|'unpaid'|'unknown';overdue:boolean};
@@ -18,11 +18,14 @@ function columns(r:Row){return 'folio' in r?[r.accountId,r.address,r.folio,r.due
 function csvCell(s:string){return '"'+(/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';}
 export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
  const billing=area==='cobranza';const [period,setPeriod]=useState(periodNow);const [rows,setRows]=useState<Row[]>([]);const [state,setState]=useState('loading');const [filter,setFilter]=useState('all');const [q,setQ]=useState('');const [retry,setRetry]=useState(0);
+ const [captura,setCaptura]=useState<string|null>(null);const opener=useRef<HTMLButtonElement|null>(null);
+ const cerrarCaptura=useCallback(()=>{setCaptura(null);const b=opener.current;opener.current=null;if(b&&b.isConnected)b.focus({preventScroll:true});},[]);
  useEffect(()=>{const ac=new AbortController();setRows([]);setState('loading');if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(period)){setState('invalid');return ()=>ac.abort();}
   fetch(`${import.meta.env.BASE_URL}api/admin/gestion/${area}?period=${period}`,{signal:ac.signal,cache:'no-store'}).then(async r=>{if(r.status===401)window.dispatchEvent(new Event('alcubico-session-expired'));if(!r.ok)throw Error();const d=await r.json();if(!Array.isArray(d.rows))throw Error();if(!ac.signal.aborted){setRows(d.rows);setState('ready');}}).catch(()=>{if(!ac.signal.aborted)setState('error');});return ()=>ac.abort();},[area,period,retry]);
  const actions=billing?[['all','Todos'],['unpaid','Impagas'],['overdue','Vencidas'],['paid','Pagadas'],['unknown','Por confirmar']]:[['all','Todas'],['review','Requieren revisión'],['comparable','Comparables']];
  const filtered=rows.filter(r=>{const match=filter==='all'||('folio' in r?(filter===r.paymentStatus||filter==='overdue'&&r.overdue):filter==='review'?r.result!=='comparable':r.result==='comparable');return match&&[r.accountId,r.address,'folio' in r?r.folio:r.meter].join(' ').toLocaleLowerCase('es-CL').includes(q.trim().toLocaleLowerCase('es-CL'));});
  const headers=billing?['Cuenta','Dirección','Folio','Vencimiento','Total documento','Estado']:['Cuenta','Medidor','Fecha','Lectura (m³)','Diferencia (m³)','Fotos','Control'];
+ const displayHeaders=billing?headers:[...headers,'Capturas'];
  const dirty=filter!=='all'||q.trim()!=='';
  const priorityCount=rows.filter(needsReview).length;
  function descargar(){const body=[headers,...filtered.map(columns)].map(r=>r.map(csvCell).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob(['﻿'+body],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`alcubico-${area}-${period}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -73,12 +76,15 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
            {filtered.length > 0 ? <div className="gestion-scroll" tabIndex={0} role="region" aria-label="Registros del período">
              <table>
                <caption className="sr-only">{billing ? 'Cobranza' : 'Lecturas'} · {period}</caption>
-               <thead><tr>{headers.map(header => <th scope="col" key={header}>{header}</th>)}</tr></thead>
+               <thead><tr>{displayHeaders.map(header => <th scope="col" key={header}>{header}</th>)}</tr></thead>
                <tbody>
                  {filtered.map(row => <tr key={'folio' in row ? row.accountId + ':' + row.kind + ':' + row.folio : row.readingId}>
                    {columns(row).map((value, index) => index === 0
                      ? <th scope="row" key={index}>{value}</th>
                      : <td key={index} data-label={headers[index]} className={index === headers.length - 1 && needsReview(row) ? 'gestion-review' : undefined}>{value}</td>)}
+                   {!billing && <td key="capturas" data-label="Capturas" className="gestion-captura-cell">
+                     <button type="button" className="gestion-action" aria-label={`Ver capturas del medidor de ${row.accountId}`} onClick={event => {opener.current=event.currentTarget;setCaptura(row.accountId);}}>Capturas</button>
+                   </td>}
                  </tr>)}
                </tbody>
              </table>
@@ -91,5 +97,7 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
        {billing ? 'El estado proviene del registro de cobranza. Un envío por WhatsApp o correo no acredita un pago.' : 'La diferencia compara dos lecturas legibles del mismo suministro. No equivale a un cargo aprobado.'}
      </p>
    </div>
+
+   {!billing && captura && <CapturasDialog account={captura} onClose={cerrarCaptura} />}
  </main>;
 }
