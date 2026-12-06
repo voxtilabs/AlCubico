@@ -15,14 +15,14 @@ Guía mínima para agentes de bajo costo trabajando en AlCubico (repo técnico W
 
 - `docs/CONTRATO.md`: contrato de datos + reglas V1-V5. **Léelo antes de tocar `lib/` o `fixtures/`.**
 - `fixtures/index.json`: datos 100% sintéticos + casos esperados de validación.
-- `site/`: mockup HTML estático accesible (mobile-first). Los canales WhatsApp/SIP son demo.
+- `site/`: bandeja React + TypeScript + Vite, mobile-first; datos sintéticos y canales Zernio/SIP simulados en UI.
 - `lib/*.ts`: dominio de AlCubico; TypeScript estricto y ejecutado nativamente con Node 24. La API CommonJS se mantiene durante la migración.
 - `Jenkinsfile`: Jenkins multibranch (Setup → Typecheck+Tests → Package → Archive+smoke; Publish Staging solo en main).
 
 ## Tareas comunes
 
-- Correr verificación completa con Node 24: `pnpm typecheck && node --test`.
-- Empaquetar y verificar: `node tools/pack.js && node test/smoke.js`.
+- Correr verificación completa con Node 24: `pnpm typecheck && pnpm test`.
+- Build y smoke de frontend: `pnpm build && node tools/pack.js && node scripts/smoke.cjs`.
 - Cambios en reglas: actualizar `lib/validate.ts`, los casos en `fixtures/index.json`
   (`validationTests`), y sumar tests en `test/`. Mantener `docs/CONTRATO.md` sincronizado.
 - Cambios en el mockup: mantener accesible (labels, roles, contraste, skip-link, `lang="es"`)
@@ -31,6 +31,6 @@ Guía mínima para agentes de bajo costo trabajando en AlCubico (repo técnico W
 ## Definición de listo
 
 - `node --test` verde.
-- `node test/smoke.js` verde.
+- `node scripts/smoke.cjs` verde.
 - Sin TODO sin resolver en lo tocado.
 - Reporte: archivos tocados + comandos ejecutados.

@@ -1,6 +1,6 @@
-// WaterX — pipeline declarativo TypeScript.
+// AlCubico — React/Vite frontend + TypeScript backend; repo tecnico WaterX.
 // main y feat/* con sondeo SCM H/5.
-// Validate (tests + typecheck) -> Package -> Archive + smoke. Publish SOLO en main.
+// Setup -> Typecheck + unit tests -> Vite build + smoke -> Archive. Publish en main.
 // Staging: copia el artefacto a /var/www/vox4u-public/waterx (nginx).
 // DNS de al3.voxtilabs.cl aun debe apuntar a la VPS.
 
@@ -43,22 +43,23 @@ pipeline {
       steps {
         echo 'Typecheck estricto + suite de pruebas en Node 24'
         sh 'pnpm typecheck'
-        sh 'node --test'
+        sh 'pnpm test'
       }
     }
 
-    stage('Package') {
+    stage('Build and Package') {
       steps {
-        echo 'Empaquetando sitio en dist/ con SHA256SUMS'
+        echo 'Construyendo frontend Vite/React y sellando artefacto dist/'
+        sh 'pnpm build'
         sh 'node tools/pack.js'
+        sh 'node scripts/smoke.cjs'
       }
     }
 
     stage('Archive') {
       steps {
-        echo 'Archivando artefacto y ejecutando smoke contra dist/'
+        echo 'Archivando artefacto verificado'
         archiveArtifacts artifacts: 'dist/**', fingerprint: true, allowEmptyArchive: false
-        sh 'node test/smoke.js'
       }
     }
 
@@ -69,11 +70,11 @@ pipeline {
         sh '''
           set -eu
           mkdir -p "$STAGING_DIR"
-          cp -f dist/index.html dist/styles.css dist/app.js dist/SHA256SUMS "$STAGING_DIR"/
+          cp -a dist/. "$STAGING_DIR"/
           # marcador de version desplegada
           printf 'sha=%s\\nbuild=%s\\nfecha=%s\\n' "$GIT_COMMIT" "$BUILD_NUMBER" "$(date -u +%FT%TZ)" > "$STAGING_DIR/VERSION"
           echo "--- VERSION ---"; cat "$STAGING_DIR/VERSION"
-          echo "--- curl staging /waterx/ (Host del sitio) ---"
+          echo "--- curl staging HTTPS /waterx/ con DNS fijado a la VPS ---
           # La VPS valida el vhost al3 y su certificado aunque los resolvers externos aún convergen.
           curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' --resolve al3.voxtilabs.cl:443:127.0.0.1 https://al3.voxtilabs.cl/waterx/
         '''

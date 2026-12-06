@@ -1,0 +1,81 @@
+/* AlCubico · tokens locales compatibles con Mesón de IAxTi.
+   No se copia el CSS ni componentes del repo IAxTi; se adapta el sistema de tokens.
+   Única fuente de color del frontend. */
+:root,
+html[data-mode="dia"] {
+  color-scheme: light;
+  --bg: #faf9f7;
+  --bg-raised: #ffffff;
+  --bg-rest: #f2f0ec;
+  --border: #e7e4df;
+  --border-strong: #8e877d;
+  --text: #1c1a17;
+  --text-body: #4f4a43;
+  --text-muted: #6b655d;
+  --text-faint: #6e685f;
+  --focus: #3349e8;
+  --action: #3d5afe;
+  --action-hover: #3349e8;
+  --action-text: #3349e8;
+  --action-soft: #ecefff;
+  --action-soft-br: #d9dfff;
+  --warn: #93530a;
+  --warn-soft: #fbf0dc;
+  --warn-soft-br: #f2ddb4;
+  --good-text: #1d7342;
+  --good-soft: #e6f5ec;
+  --good-soft-br: #c5e6d2;
+  --bad: #b42323;
+  --bad-soft: #fcebea;
+  --bad-soft-br: #f4cfcc;
+  --paper: #fbf5ea;
+  --paper-ink: #2a241c;
+  --paper-muted: #6e6455;
+  --chrome: #f5f3ef;
+  --overlay: rgb(28 26 23 / 40%);
+  --elevation: 0 1px 2px rgb(28 26 23 / 6%);
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --space: 4px;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+html[data-mode="noche"] {
+  color-scheme: dark;
+  --bg: #161513;
+  --bg-raised: #1c1a18;
+  --bg-rest: #262421;
+  --border: #2b2926;
+  --border-strong: #6f695f;
+  --text: #efe9de;
+  --text-body: #b5aea3;
+  --text-muted: #958f85;
+  --text-faint: #958f85;
+  --focus: #8c9bff;
+  --action: #3d5afe;
+  --action-hover: #3550f0;
+  --action-text: #8c9bff;
+  --action-soft: #1a1d33;
+  --action-soft-br: #2c3366;
+  --warn: #f0b357;
+  --warn-soft: #2a2214;
+  --warn-soft-br: #4a3a1c;
+  --good-text: #5cc48d;
+  --good-soft: #13241a;
+  --good-soft-br: #1e3d2a;
+  --bad: #f07171;
+  --bad-soft: #2a1515;
+  --bad-soft-br: #4d2323;
+  --paper: #24201a;
+  --paper-ink: #ede3d2;
+  --paper-muted: #a69b88;
+  --chrome: #12110f;
+  --overlay: rgb(0 0 0 / 55%);
+  --elevation: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-mode]) { color-scheme: dark; }
+}
