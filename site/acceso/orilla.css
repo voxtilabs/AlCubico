@@ -1,0 +1,33 @@
+:root { color-scheme:dark; --ink:#f6f7f7; --muted:#aeb6c0; --blue:#4058ec; font-family:'Aptos','Liberation Sans',sans-serif; }
+* { box-sizing:border-box; }
+[hidden] { display:none!important; }
+body { margin:0; color:var(--ink); background:#181c1f; }
+.access { display:grid; grid-template-columns:minmax(0,41.8fr) minmax(0,58.2fr); min-height:100svh; }
+.entry { display:grid; grid-template-rows:auto 1fr auto; padding:clamp(1.4rem,2.7vw,3.5rem) 0 clamp(1rem,2vw,2.5rem); background:linear-gradient(115deg,#212528,#13161b); }
+header,footer { padding-inline:8%; }
+header img { display:block; width:clamp(5.9rem,10vw,10rem); height:auto; }
+.form-area { width:74%; max-width:30rem; margin:auto; padding-block:2rem; }
+h1 { margin:0; font-size:clamp(2.15rem,3.85vw,4.5rem); line-height:1.02; letter-spacing:-.045em; }
+.lead,.caption,.switch,footer { font-size:clamp(.77rem,1.1vw,1rem); line-height:1.5; }
+.lead { color:var(--muted); margin:.85em 0 1.85em; }
+form,label { display:grid; }
+form { gap:1.05rem; }
+label { gap:.45rem; font-size:.82rem; color:#d7dce3; }
+input,button { font:inherit; border-radius:.45rem; min-height:2.65rem; }
+input { padding:.6rem .8rem; background:#191e24; border:1px solid #535b64; color:var(--ink); min-width:0; }
+button { display:flex; justify-content:space-between; align-items:center; padding:.6rem .9rem; border:0; background:var(--blue); color:white; font-weight:700; font-size:.9rem; }
+button:disabled { cursor:not-allowed; }
+.switch,footer { color:var(--muted); } .switch a { color:var(--ink); text-underline-offset:.18em; }
+footer { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; } footer strong { font-size:1rem; color:#e3e7eb; } footer span { font-size:.68rem; }
+:focus-visible { outline:2px solid #98bbff; outline-offset:3px; }
+.coast { position:relative; display:grid; align-items:end; padding:clamp(2rem,4.5vw,5rem); background:#106378 url('./orilla.webp') center/cover no-repeat; }
+.coast>div { text-shadow:0 2px 8px #05262e55; }
+#coast-title { margin:0; font-size:clamp(3.25rem,6.5vw,7rem); font-weight:750; line-height:.98; letter-spacing:-.06em; }
+.caption { margin:1.55rem 0 0; color:white; }
+@media(max-width:700px) {
+  .access { grid-template-columns:1fr; }
+  .entry { min-height:clamp(31rem,76svh,43rem); }
+  .form-area { width:84%; }
+  .coast { min-height:17rem; background-position:50% 45%; }
+  #coast-title { font-size:3.25rem; } .caption { margin-top:.75rem; }
+}

@@ -3,46 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Acceso | Al C&uacute;bico</title>
-  <link rel="stylesheet" href="./acceso.css?v=lamina1">
-  <script src="./acceso.js?v=lamina1" defer></script>
+  <title>Acceso | Al Cúbico</title>
+  <link rel="stylesheet" href="./orilla.css">
+  <script src="./acceso.js" defer></script>
 </head>
 <body>
   <main class="access">
-    <section class="paper" aria-label="Acceso a Al C&uacute;bico">
-      <a class="brand" href="#login" aria-label="Al C&uacute;bico, inicio"><b>AL3</b><small>Al C&uacute;bico</small></a>
+    <section class="entry" aria-label="Acceso a Al Cúbico">
+      <header><a href="#login" aria-label="Al Cúbico, iniciar sesión"><img src="./marca-orilla.png" width="100" height="40" alt="Al Cúbico"></a></header>
       <div class="form-area" id="login">
-        <h1>Iniciar sesi&oacute;n</h1>
-        <p class="lead">Ingresa a tu espacio de trabajo.</p>
+        <h1>Tu historial<br>de agua</h1>
+        <p class="lead">Escribe tu correo para recibir un código de acceso.</p>
         <form>
-          <label>Correo electr&oacute;nico<input type="email" placeholder="nombre@empresa.cl" autocomplete="email" required></label>
-          <label>Contrase&ntilde;a<input type="password" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="current-password" required></label>
-          <small class="recover">&iquest;Olvidaste tu contrase&ntilde;a?</small>
-          <button type="submit" disabled>Iniciar sesi&oacute;n</button>
+          <label>Correo electrónico<input type="email" placeholder="tu@correo.cl" autocomplete="email" required></label>
+          <button type="submit" disabled>Enviarme el código <span aria-hidden="true">→</span></button>
         </form>
-        <p class="switch">&iquest;No tienes cuenta? <a href="#registro">Crear cuenta</a></p>
+        <p class="switch">¿No tienes cuenta? <a href="#registro">Crear cuenta</a></p>
       </div>
       <div class="form-area" id="registro" hidden>
-        <h1>Crear cuenta</h1>
-        <p class="lead">Registra tus datos de acceso.</p>
+        <h1>Crea tu<br>cuenta</h1>
+        <p class="lead">Regístrate para consultar las lecturas de tu instalación.</p>
         <form>
           <label>Nombre completo<input type="text" placeholder="Tu nombre" autocomplete="name" required></label>
-          <label>Correo electr&oacute;nico<input type="email" placeholder="nombre@empresa.cl" autocomplete="email" required></label>
-          <label>Contrase&ntilde;a<input type="password" placeholder="Crea una contrase&ntilde;a" autocomplete="new-password" required></label>
-          <button type="submit" disabled>Crear cuenta</button>
+          <label>Correo electrónico<input type="email" placeholder="tu@correo.cl" autocomplete="email" required></label>
+          <button type="submit" disabled>Crear cuenta <span aria-hidden="true">→</span></button>
         </form>
-        <p class="switch">&iquest;Ya tienes cuenta? <a href="#login">Iniciar sesi&oacute;n</a></p>
+        <p class="switch">¿Ya tienes cuenta? <a href="#login">Iniciar sesión</a></p>
       </div>
-      <p class="preview">Vista de dise&ntilde;o &middot; Cuentas a&uacute;n no habilitadas</p>
+      <footer><strong>VoxTi</strong><span>Vista previa · Acceso aún no habilitado</span></footer>
     </section>
-    <aside class="art" aria-labelledby="art-title">
-      <div class="art-copy">
-        <p id="art-title">Desde<br>la lente.</p>
-        <p class="art-text">Una mirada a cada lectura de agua.<br>Al C&uacute;bico / Gesti&oacute;n h&iacute;drica</p>
-      </div>
-      <div class="instrument"><img src="./diafragma.svg" alt="" width="160" height="160">
-        <p class="art-caption">AL3 / SISTEMA DE LECTURA<br>&Oacute;PTICA DEL AGUA</p>
-      </div>
+    <aside class="coast" aria-labelledby="coast-title">
+      <div><p id="coast-title">En la orilla<br>del agua.</p><p class="caption">Consulta las lecturas de tu instalación.</p></div>
     </aside>
   </main>
 </body>
