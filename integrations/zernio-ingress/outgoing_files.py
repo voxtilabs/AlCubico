@@ -35,17 +35,45 @@ def month_name(period):
     return MONTH_NAMES[int(period[5:7])]
 
 
-def intent(text):
-    # A request must be a whole short message; refusals and mixed requests go to the assistant.
-    flat = ' '.join(fold(text).split()).strip(' ?!¿¡.')
-    if re.search(r'\b(?:no|nunca|sin)\b', flat) or re.search(r'\b(?:llam|llamar|llamen|llames|telefono|aud[iu]o|humano|persona|ejecutivo)\w*', flat):
+VERB = (r'(?:y\s+)?(?:me\s+|nos\s+)?(?:(?:puedes|podrias|podria|puede|pueden|podrian)\s+)?'
+        r'(?:(?:mandar|enviar|mostrar|pasar|dar)(?:me|nos)?|mandas|envias|pasas|muestras|mandan|envian|pasan'
+        r'|(?:manda|envia|muestra|pasa|da)(?:me|nos|le)?|dame)'
+        r'|(?:quiero|quisiera|necesito|queria)(?:\s+(?:ver|tener|recibir))?|puedo\s+(?:ver|tener|obtener|recibir)|me\s+llego')
+NOUN = r'(foto|captura|imagen|informe|reporte|boleta|factura|cuenta\s+del?\s+agua)'
+MONTH_WORDS = '|'.join(MONTHS)
+SUFFIX = (r'(?:\s+(?:en\s+)?(?:pdf|del?\s+(?:medidor|consumo|cuenta|suministro|agua)|de\s+(?:' + MONTH_WORDS + r')(?:\s+de\s+20\d\d)?'
+          r'|impaga|impago|vencida|pagada|del\s+mes|de\s+este\s+mes|reciente|actual|nueva))*')
+POLITE = r'(?:por\s+favor|porfavor|porfa|xfavor|plis|please|gracias)'
+GREETING = r'(?:hola|buenas|buenos\s+dias|buenas\s+tardes|buenas\s+noches|estimados?|ola)'
+REQUEST = re.compile(r'(?:' + GREETING + r'\s+)*(?:' + POLITE + r'\s+)?(?:(?:' + VERB + r')\s+)?(?:y\s+)?'
+                     r'(?:(?:un|una|la|el|mi|mis|las|los|ultima|ultimo|nuevamente|otra\s+vez)\s+)*' + NOUN + r's?' + SUFFIX
+                     + r'(?:\s+' + POLITE + r')*')
+KIND_OF = {'foto': 'photo', 'captura': 'photo', 'imagen': 'photo', 'informe': 'report', 'reporte': 'report', 'boleta': 'bill', 'factura': 'bill'}
+
+
+def _one(text):
+    flat = ' '.join(re.sub(r'[¿?¡!.,;:()"«»]', ' ', fold(text)).split())
+    if not flat or len(flat) > 120:
         return None
-    m = re.fullmatch(r'(?:(?:hola(?: a todos)?|buenas|estimados)?[, ]*(?:por favor[, ]+|xfavor[, ]+)?)?(?:(?:me (?:puedes |podrias |podrian |pueden )?(?:mandar|enviar|mostrar|pasar|dar)|(?:manda|envia|muestra|pasa|dame)(?:me|le|nos)?|quiero(?: ver| tener)?|necesito(?: ver| tener)?|puedo (?:ver|tener|obtener)?)\s+)?'
-                     r'(?:(?:un|una|la|el|mi|mis|las|los|ultima?|la ultima|el ultimo|mi ultima|mi ultimo)\s+)*'
-                     r'(foto|captura|imagen|informe|reporte|boleta|factura)(s)?'
-                     r'((?:\s+(?:en\s+)?(?:pdf|del?\s+(?:medidor|consumo|cuenta|suministro)|de\s+(?:' + '|'.join(MONTHS) + r')(?:\s+de\s+20\d\d)?|impaga|impago|vencida|pagada|del\s+mes|reciente|actual))*)?'
-                     r'(?:[, ]+(?:por favor|porfavor|porfa|xfavor))?', flat)
-    return KINDS[m[1]] if m else None
+    # Refusals and requests to talk to someone go to the assistant, never to an attachment.
+    if re.search(r'\b(?:no|nunca|sin|ni)\b', flat) or re.search(r'\b(?:llam|telefono|aud[iu]o|humano|persona|ejecutivo)\w*', flat):
+        return None
+    m = REQUEST.fullmatch(flat)
+    if not m:
+        return None
+    noun = m[1].split()[0]
+    return 'bill' if noun == 'cuenta' else KIND_OF[noun]
+
+
+def intent(text, parts=None):
+    """Kind of file a short WhatsApp request asks for. `parts` are the separate messages of a burst."""
+    if parts:
+        # The newest message decides; a greeting sent first must not hide the request.
+        kinds = [_one(part) for part in parts]
+        if any(re.search(r'\b(?:no|nunca|ni)\b|\bllam\w*', ' '.join(fold(part).split())) for part in parts):
+            return None
+        return kinds[-1] or _one(' '.join(parts))
+    return _one(text)
 
 
 def money(value):

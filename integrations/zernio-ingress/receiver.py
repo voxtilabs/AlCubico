@@ -373,7 +373,7 @@ def tick():
         first=not c.execute("SELECT 1 FROM inbox WHERE chat=? AND (reply IN ('accepted','ai_accepted','fallback_accepted') OR direction='outgoing') LIMIT 1",(row['chat'],)).fetchone()
         kind='accepted'; text=AI['ACK'];context={}
         attachment=None
-        request_kind=FILES['intent'](' '.join(part['body'] for part in batch)) if all(part['direct'] and part['direction']=='incoming' for part in batch) else None
+        request_kind=FILES['intent'](' '.join(part['body'] for part in batch),[part['body'] for part in batch]) if all(part['direct'] and part['direction']=='incoming' for part in batch) else None
         try:
             if request_kind:
                 part=batch[-1];context=case_context(part);facts=context.get('facts') or {};case=(facts.get('caso') or {}).get('folio')
@@ -388,16 +388,16 @@ def tick():
                     found=find(asked);prefix=''
                     if found.get('caseId')==case and not (found.get('bill') or {}).get('content') and asked:
                         found=find(None);prefix=f'No tengo una boleta de {FILES["month_name"](asked)}. Te adjunto la más reciente.\n'
-                    if found.get('caseId')!=case:return
-                    bill=found.get('bill') or {}
-                    if bill.get('content'):
+                    bill=found.get('bill') or {} if found.get('caseId')==case else {}
+                    if found.get('caseId')!=case:text='No pude adjuntar la boleta ahora. Puedes descargarla en tu oficina: '+FILES['OFFICE']
+                    elif bill.get('content'):
                         attachment=FILES['document'](bill);text=FILES['bill_caption'](bill,prefix)
                     elif found.get('folio'):text=f'La boleta {found["folio"]} está registrada, pero no tiene documento para adjuntar. Puedes verla en tu oficina: '+FILES['OFFICE']
                     else:text='No encontré una boleta registrada para este suministro.'
                 else:
                     evidence=post('http://127.0.0.1:5185/api/omni/whatsapp/latest-photo',{'sourceAccount':ACCOUNT,'sourceChat':case_chat(part),'sourceMessage':part['mid']},{'Authorization':'Bearer '+CFG['OMNI_WHATSAPP_TOKEN']},8*1024*1024)
-                    if evidence.get('caseId')!=case:return
-                    if evidence.get('photo'):
+                    if evidence.get('caseId')!=case:text='No pude adjuntar la foto del medidor ahora. Puedes verla en tu oficina: '+FILES['OFFICE']
+                    elif evidence.get('photo'):
                         attachment=FILES['photo'](evidence['photo']);text='Foto del medidor · '+case
                     elif evidence.get('accountId')=='WX-000001' and CFG.get('TELEMETRIA_TOKEN') and CFG.get('TELEMETRIA_URL'):
                         capture=FILES['telemetry_photo'](CFG['TELEMETRIA_URL'].rstrip('/'),CFG['TELEMETRIA_TOKEN'])
@@ -423,8 +423,12 @@ def tick():
             try:ack=FILES['send'](ACCOUNT,row['chat'],CFG['WHATSAPP_ZERNIO_API_KEY'],batch[-1]['event'],text,attachment)
             except Exception:ack={}
             if not (ack.get('success') is True and valid_id((ack.get('data') or {}).get('messageId'))):
-                c.execute("UPDATE inbox SET reply='file_uncertain' WHERE event=?",(batch[-1]['event'],));c.commit();return
-            kind='file_accepted'
+                # The file may or may not have reached the chat: never resend it, but never leave the client without an answer.
+                c.execute("UPDATE inbox SET reply='file_uncertain' WHERE event=?",(batch[-1]['event'],));c.commit()
+                text='Si no te llegó el archivo, puedes descargarlo en tu oficina: '+FILES['OFFICE']
+                ack=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(row['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':text,'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':hashlib.sha256(('al3-file-fallback:'+batch[-1]['event']).encode()).hexdigest()})
+                kind='file_uncertain'
+            else:kind='file_accepted'
         else:
             ack=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(row['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':text,'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':hashlib.sha256(('al3-reception:'+row['event']).encode()).hexdigest()})
         mid=(ack.get('data') or {}).get('messageId');
