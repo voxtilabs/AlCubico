@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * WaterX demo (site/app.js).
+ * AlCubico demo (site/app.js).
  * - Valida lecturas en el navegador con las mismas reglas V1-V5 (lib/validate.js).
  * - WhatsApp y SIP registran eventos sobre el MISMO caso (demo, sin red).
  * Sin dependencias; sin llamadas ni mensajes reales.

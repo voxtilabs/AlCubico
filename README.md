@@ -1,10 +1,10 @@
-# WaterX
+# AlCubico
 
-WaterX: lecturas de agua con evidencia y atención trazable. **Demo con datos sintéticos** (sin datos reales de personas).
+AlCubico: lecturas de agua con evidencia y atención trazable. **Demo con datos sintéticos** (sin datos reales de personas).
 
 ## Qué es
 
-WaterX es un demo de facturación de agua potable donde el caso de uso, la evidencia
+AlCubico es un demo de facturación de agua potable donde el caso de uso, la evidencia
 y la atención al cliente comparten **un mismo identificador de caso**:
 
 1. El medidor se lee y se valida la lectura humana (avance, retroceso, cero).
@@ -24,15 +24,15 @@ y la atención al cliente comparten **un mismo identificador de caso**:
 
 ## Infraestructura
 
-Ver [`docs/INFRAESTRUCTURA.md`](docs/INFRAESTRUCTURA.md) para el diagrama completo
-(Jenkins multibranch en la VPS, nginx y staging en `http://vox4u.voxtilabs.cl/waterx/`).
+Ver [`docs/INFRAESTRUCTURA.md`](docs/INFRAESTRUCTURA.md) para el diagrama completo.
+El staging público actual es `https://vox4u.voxtilabs.cl/waterx/`; `al3.voxtilabs.cl`
+aún no apunta a la VPS y queda pendiente de DNS y vhost.
 
 ## Comandos
 
 Requiere Node 24 y pnpm fijado en `package.json`.
 
 ```bash
-corepack enable
 pnpm install --frozen-lockfile
 pnpm typecheck         # TypeScript strict, sin emitir archivos
 node --test            # suite JS + TS
@@ -42,7 +42,7 @@ node test/smoke.js     # verifica el artefacto
 
 ## Pipeline (Jenkins)
 
-El multibranch `waterx` sondea `main` y `feat/*` cada cinco minutos. Cada rama ejecuta typecheck estricto, tests, empaquetado, smoke y archiva el artefacto. **Solo `main` publica staging** en `https://vox4u.voxtilabs.cl/waterx/`.
+El repo técnico `voxtilabs/WaterX` usa el multibranch Jenkins `waterx`, que sondea `main` y `feat/*` cada cinco minutos. Cada rama ejecuta typecheck estricto, tests, empaquetado, smoke y archiva el artefacto. **Solo `main` publica staging** en `https://vox4u.voxtilabs.cl/waterx/`. El dominio nuevo `al3.voxtilabs.cl` está pendiente de apuntar a la VPS y configurar en nginx.
 
 ## Notas
 

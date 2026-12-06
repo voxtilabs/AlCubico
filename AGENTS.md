@@ -1,6 +1,6 @@
 # Instrucciones para agentes
 
-Guía mínima para agentes de bajo costo trabajando en WaterX.
+Guía mínima para agentes de bajo costo trabajando en AlCubico (repo técnico WaterX).
 
 ## Reglas duras
 
@@ -16,7 +16,7 @@ Guía mínima para agentes de bajo costo trabajando en WaterX.
 - `docs/CONTRATO.md`: contrato de datos + reglas V1-V5. **Léelo antes de tocar `lib/` o `fixtures/`.**
 - `fixtures/index.json`: datos 100% sintéticos + casos esperados de validación.
 - `site/`: mockup HTML estático accesible (mobile-first). Los canales WhatsApp/SIP son demo.
-- `lib/*.ts`: dominio WaterX; TypeScript estricto y ejecutado nativamente con Node 24. La API CommonJS se mantiene durante la migración.
+- `lib/*.ts`: dominio de AlCubico; TypeScript estricto y ejecutado nativamente con Node 24. La API CommonJS se mantiene durante la migración.
 - `Jenkinsfile`: Jenkins multibranch (Setup → Typecheck+Tests → Package → Archive+smoke; Publish Staging solo en main).
 
 ## Tareas comunes

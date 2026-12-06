@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: WaterX API
+  title: AlCubico API
   version: 1.0.0
   description: Demo de lectura de medidores de agua (API v1). Datos sintéticos.
 servers:

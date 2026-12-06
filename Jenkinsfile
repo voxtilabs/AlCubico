@@ -2,6 +2,7 @@
 // main y feat/* con sondeo SCM H/5.
 // Validate (tests + typecheck) -> Package -> Archive + smoke. Publish SOLO en main.
 // Staging: copia el artefacto a /var/www/vox4u-public/waterx (nginx).
+// DNS de al3.voxtilabs.cl aun debe apuntar a la VPS.
 
 pipeline {
   agent any
@@ -73,6 +74,7 @@ pipeline {
           printf 'sha=%s\\nbuild=%s\\nfecha=%s\\n' "$GIT_COMMIT" "$BUILD_NUMBER" "$(date -u +%FT%TZ)" > "$STAGING_DIR/VERSION"
           echo "--- VERSION ---"; cat "$STAGING_DIR/VERSION"
           echo "--- curl staging /waterx/ (Host del sitio) ---"
+          # La VPS actualmente sirve vox4u.voxtilabs.cl; al3 requiere DNS al VPS y vhost antes de cambiar este Host.
           curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' -H "Host: vox4u.voxtilabs.cl" http://127.0.0.1/waterx/
         '''
       }
@@ -81,10 +83,10 @@ pipeline {
 
   post {
     success {
-      echo 'WaterX: pruebas OK, artefacto archivado. En main, ademas publicado en staging.'
+      echo 'AlCubico: pruebas OK, artefacto archivado. En main, publicado en staging técnico.'
     }
     failure {
-      echo 'WaterX: fallo en validacion, empaquetado, smoke o publicacion.'
+      echo 'AlCubico: fallo en validacion, empaquetado, smoke o publicacion.'
     }
   }
 }
