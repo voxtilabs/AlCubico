@@ -1,7 +1,13 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowRight, CircleAlert } from 'lucide-react';
 export type Session = { role: 'admin' | 'client'; accountId: string | null };
+export type SessionActions = {
+  onSignOut: () => Promise<void>;
+  signOutPending: boolean;
+  sessionError: string;
+};
 const endpoint = (name: string) => `${import.meta.env.BASE_URL}api/auth/${name}`;
-export function Access({ children }: { children: (session:Session)=>ReactNode }) {
+export function Access({ children }: { children: (session: Session, actions: SessionActions) => ReactNode }) {
   const [session,setSession] = useState<Session|null>(null);
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
@@ -17,22 +23,49 @@ export function Access({ children }: { children: (session:Session)=>ReactNode })
     try {const r=await fetch(endpoint('login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:f.get('email'),password:f.get('password')})}); const s=await r.json(); if(!r.ok)throw new Error(s.error||'No se pudo ingresar'); location.hash=s.role==='admin'?'#/admin':'#/cliente';setSession(s);}
     catch(e){setError(e instanceof Error?e.message:'No se pudo ingresar');}finally{setBusy(false);}
   }
-  async function logout(){setBusy(true);try{const r=await fetch(endpoint('logout'),{method:'POST'});if(!r.ok)throw new Error();setSession(null);setError('');location.hash='';}catch{setError('No se pudo cerrar la sesión. Intenta otra vez.');}finally{setBusy(false);}}
-  if(session)return <><div className="session-strip"><span>{session.role==='admin'?'Operaciones':'Mi cuenta'}</span><button type="button" disabled={busy} onClick={logout}>Cerrar sesión</button>{error&&<span role="alert">{error}</span>}</div>{children(session)}</>;
+  async function logout(){setBusy(true);setError('');try{const r=await fetch(endpoint('logout'),{method:'POST'});if(!r.ok)throw new Error();setSession(null);location.hash='';}catch{setError('No se pudo cerrar la sesión. Intenta otra vez.');}finally{setBusy(false);}}
+  if (session) {
+    return children(session, { onSignOut: logout, signOutPending: busy, sessionError: error });
+  }
   return <main className="al3-access">
     <section className="al3-paper" aria-labelledby="access-title">
-      <div className="al3-brand"><b>AL3</b><strong>Al Cúbico</strong></div>
+      <img className="al3-brand" src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt="Al Cúbico" />
       <form className="al3-form" onSubmit={login}>
-        <h1 id="access-title">Iniciar sesión</h1><p>Ingresa a tu espacio de trabajo.</p>
-        <label>Correo electrónico<input name="email" type="email" placeholder="nombre@empresa.cl" required autoComplete="username" /></label>
-        <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>Iniciar sesión</button>
+        <header className="al3-form-heading">
+          <h1 id="access-title">Tu historial<br />de agua</h1>
+          <p>Ingresa a tu espacio de trabajo.</p>
+        </header>
+        <label>
+          Correo electrónico
+          <input name="email" type="email" placeholder="nombre@empresa.cl" required autoComplete="username" />
+        </label>
+        <label>
+          Contraseña
+          <input name="password" type="password" required autoComplete="current-password" />
+        </label>
+        {error && <p className="al3-form-error" role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</p>}
+        <button type="submit" disabled={busy} aria-busy={busy}>
+          <span>{busy ? 'Un momento…' : 'Iniciar sesión'}</span>
+          <ArrowRight size={14} strokeWidth={2.5} aria-hidden="true" />
+        </button>
       </form>
+      <footer className="al3-signature">VoxTi</footer>
     </section>
-    <aside className="al3-lente" aria-label="Sistema de lectura óptica del agua">
-      <strong>Desde<br/>la lente.</strong><p>Una mirada a cada lectura de agua.<br/>Al Cúbico / Gestión hídrica</p>
-      <div><img src={`${import.meta.env.BASE_URL}diafragma.svg`} width="160" height="160" alt=""/><small>AL3 / SISTEMA DE LECTURA<br/>ÓPTICA DEL AGUA</small></div>
+    <aside className="al3-lente" aria-labelledby="access-hero-title">
+      <img
+        className="al3-shore"
+        src={`${import.meta.env.BASE_URL}orilla.webp`}
+        srcSet={`${import.meta.env.BASE_URL}orilla.webp 550w, ${import.meta.env.BASE_URL}orilla-portal.webp 1100w`}
+        sizes="(max-width: 700px) 100vw, 58.2vw"
+        width="550"
+        height="587"
+        fetchPriority="high"
+        alt=""
+      />
+      <div className="al3-lente-caption">
+        <h2 id="access-hero-title">En la orilla<br />del agua.</h2>
+        <p>Consulta las lecturas de tu instalación.</p>
+      </div>
     </aside>
   </main>;
 }

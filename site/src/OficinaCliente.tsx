@@ -1,8 +1,11 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
 import {
-  Check, CircleHelp, Clock3, Download, Droplets,
-  ImageOff, Moon, Sun, TriangleAlert, type LucideIcon,
+  Camera, ChartNoAxesColumn, Check, CircleHelp, Clock3, Download, Gauge,
+  Hash, Headset, ImageOff, MapPin, ReceiptText, Tag, TriangleAlert, UserRound,
+  Wallet, type LucideIcon,
 } from 'lucide-react';
+import type { SessionActions } from './Access';
+import { OficinaHeader } from './OficinaHeader';
 import { cuentaConTelemetria, endpointTelemetria, useTelemetriaOficina, type TelemetriaOficina } from './telemetria-oficina';
 import './oficina-cliente.css';
 
@@ -22,7 +25,7 @@ type OfficeData = {
   account: { accountId: string; address: string; meter: string; tariff: string; name: string };
   bills: Bill[];
   cases: { caseId: string; subject: string; status: 'open' | 'in_progress' | 'resolved'; openedAt: string }[];
-  photos: { id: string; at: string; readingId: string | null }[];
+  photos: { id: string; at: string; readingId: string | null; estado?: 'validada' | 'revision' }[];
   readings: { readingId: string; takenAt: string; value: number; unit: string; legible: boolean }[];
 };
 
@@ -38,8 +41,12 @@ const monthShort = new Intl.DateTimeFormat('es-CL', { month: 'short', timeZone: 
 const santiago = 'America/Santiago';
 const calendarDate = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'UTC' });
 const localDate = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: santiago });
-const captureDate = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short', timeZone: santiago });
-const rateNumber = new Intl.NumberFormat('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const telemetryDay = new Intl.DateTimeFormat('es-CL', {
+  timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric',
+});
+const telemetryMoment = new Intl.DateTimeFormat('es-CL', {
+  timeZone: santiago, day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
+});
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 const validPeriod = /^\d{4}-(0[1-9]|1[0-2])$/;
 const kinds = { boleta: 'Boleta', factura: 'Factura' };
@@ -62,10 +69,20 @@ function Status({ badge, label = badge.label }: { badge: Badge; label?: string }
   return <span className="oc-status" data-tone={badge.tone}><Icon size={14} aria-hidden="true" />{label}</span>;
 }
 
-function DateLabel({ date, withTime = false }: { date: string; withTime?: boolean }) {
+function DateLabel({ date }: { date: string }) {
   const parsed = new Date(date);
   if (!Number.isFinite(parsed.getTime())) return <>Fecha no disponible</>;
-  return <time dateTime={date}>{(dateOnly.test(date) ? calendarDate : withTime ? captureDate : localDate).format(parsed)}</time>;
+  return <time dateTime={date}>{(dateOnly.test(date) ? calendarDate : localDate).format(parsed)}</time>;
+}
+
+function TelemetryDate({ date }: { date: string }) {
+  const parsed = new Date(date);
+  if (!Number.isFinite(parsed.getTime())) return <>Fecha no disponible</>;
+  return <time dateTime={date}>{(dateOnly.test(date) ? telemetryDay : telemetryMoment).format(parsed)}</time>;
+}
+
+function liters(value: number | null) {
+  return value === null ? 'Sin datos' : `${number.format(value)} L`;
 }
 
 function periodDate(period: string) {
@@ -80,7 +97,11 @@ function newestFirst<T>(items: T[], date: (item: T) => string) {
   return [...items].sort((a, b) => Date.parse(date(b)) - Date.parse(date(a)));
 }
 
-export function OficinaCliente({ mode, onMode }: { mode: 'dia' | 'noche'; onMode: () => void }) {
+export function OficinaCliente({ mode, onMode, sessionActions }: {
+  mode: 'dia' | 'noche';
+  onMode: () => void;
+  sessionActions: SessionActions;
+}) {
   const mainId = useId();
   const [request, setRequest] = useState(0);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
@@ -117,33 +138,36 @@ export function OficinaCliente({ mode, onMode }: { mode: 'dia' | 'noche'; onMode
         event.preventDefault();
         document.getElementById(mainId)?.focus();
       }}>Saltar al contenido</a>
-      <header className="oc-header">
-        <div className="oc-container oc-header-inner">
-          <div className="oc-brand"><span className="oc-brand-mark"><Droplets size={18} aria-hidden="true" /></span>AlCubico</div>
-          <button className="oc-button oc-mode" type="button" onClick={onMode}>
-            {mode === 'dia' ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
-            {mode === 'dia' ? 'Modo noche' : 'Modo día'}
-          </button>
-        </div>
-      </header>
-      <main className="oc-container oc-main" id={mainId} tabIndex={-1}>
+      <OficinaHeader
+        mode={mode}
+        onMode={onMode}
+        accountName={state.status === 'ready' ? state.data.account.name : undefined}
+        sessionActions={sessionActions}
+      />
+      <main className="oc-main" id={mainId} tabIndex={-1}>
         <div className="oc-intro">
-          <h1>Oficina del cliente</h1>
-          <p>Consulta tus documentos de cobro, el estado de tus casos y el registro de tu medidor.</p>
-        </div>
-        {state.status === 'ready' ? <OfficeContent key={state.data.account.accountId} data={state.data} /> : (
-          <div className="oc-panel oc-notice">
-            {state.status === 'loading' && <p role="status">Cargando los datos de tu cuenta…</p>}
-            {state.status === 'expired' && <p role="alert">Tu sesión venció. Vuelve a ingresar.</p>}
-            {state.status === 'error' && <>
-              <p role="alert">No pudimos cargar los datos de tu cuenta. Intenta de nuevo.</p>
-              <button className="oc-button" type="button" onClick={() => {
-                setState({ status: 'loading' });
-                setRequest((value) => value + 1);
-              }}>Reintentar</button>
-            </>}
+          <div className="oc-container oc-intro-inner">
+            <h1>
+              Oficina del cliente
+            </h1>
+            <p>Consulta tus documentos de cobro, el estado de tus casos y el registro de tu medidor.</p>
           </div>
-        )}
+        </div>
+        <div className="oc-container oc-content">
+          {state.status === 'ready' ? <OfficeContent data={state.data} /> : (
+            <div className="oc-panel oc-notice">
+              {state.status === 'loading' && <p role="status">Cargando los datos de tu cuenta…</p>}
+              {state.status === 'expired' && <p role="alert">Tu sesión venció. Vuelve a ingresar.</p>}
+              {state.status === 'error' && <>
+                <p role="alert">No pudimos cargar los datos de tu cuenta. Intenta de nuevo.</p>
+                <button className="oc-button" type="button" onClick={() => {
+                  setState({ status: 'loading' });
+                  setRequest((value) => value + 1);
+                }}>Reintentar</button>
+              </>}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );
@@ -153,6 +177,8 @@ function OfficeContent({ data }: { data: OfficeData }) {
   const { account, bills, cases, photos, readings } = data;
   const linked = account.accountId === cuentaConTelemetria;
   const meter = useTelemetriaOficina(account.accountId);
+  const telemetry = meter.data;
+  const dailyReadings = newestFirst(telemetry?.historial.filter(day => day.validas > 0 || day.revision > 0 || day.litros !== null) ?? [], (day) => day.fecha);
   const counts = { paid: 0, unpaid: 0, unknown: 0 };
   for (const bill of bills) counts[bill.paymentStatus]++;
 
@@ -160,21 +186,21 @@ function OfficeContent({ data }: { data: OfficeData }) {
     <div className="oc-sections">
       <section className="oc-account oc-panel" aria-label="Datos de la cuenta">
         <dl>
-          <div><dt>Titular del servicio</dt><dd>{account.name}</dd></div>
-          <div><dt>Dirección del servicio</dt><dd>{account.address}</dd></div>
-          <div><dt>N.º de cuenta</dt><dd className="oc-code">{account.accountId}</dd></div>
-          <div><dt>Medidor</dt><dd className="oc-code">{account.meter}</dd></div>
-          <div><dt>Tarifa</dt><dd>{account.tariff}</dd></div>
+          <div><dt><UserRound size={15} aria-hidden="true" />Titular del servicio</dt><dd>{account.name}</dd></div>
+          <div><dt><MapPin size={15} aria-hidden="true" />Dirección del servicio</dt><dd>{account.address}</dd></div>
+          <div><dt><Hash size={15} aria-hidden="true" />N.º de cuenta</dt><dd className="oc-code">{account.accountId}</dd></div>
+          <div><dt><Gauge size={15} aria-hidden="true" />Medidor</dt><dd className="oc-code">{account.meter}</dd></div>
+          <div><dt><Tag size={15} aria-hidden="true" />Tarifa</dt><dd>{account.tariff}</dd></div>
         </dl>
       </section>
 
-      {linked && <MeterSummary {...meter} account={account} />}
+      {linked && <MeterOverview account={account} {...meter} />}
 
       <div className="oc-overview">
         <BillingChart bills={bills} />
         <section className="oc-panel oc-payment-summary" aria-label="Estados de pago">
-          <h2>Estados de pago</h2>
-          <p>Documentos de cobro de todos los períodos disponibles.</p>
+          <h2><Wallet size={21} aria-hidden="true" />Estados de pago</h2>
+          <p>Documentos de todos los períodos.</p>
           <dl>{paymentKeys.map((status) => <div key={status}>
             <dt><Status badge={payments[status]} label={payments[status].plural} /></dt><dd>{counts[status]}</dd>
           </div>)}</dl>
@@ -185,7 +211,7 @@ function OfficeContent({ data }: { data: OfficeData }) {
 
       <div className="oc-records">
         <section className="oc-panel oc-record" aria-label="Casos de atención">
-          <h2>Casos de atención</h2>
+          <h2><Headset size={21} aria-hidden="true" />Casos de atención</h2>
           {!cases.length ? <p className="oc-empty">No hay casos registrados para esta cuenta.</p> : (
             <ul className="oc-list" role="list">
               {newestFirst(cases, (item) => item.openedAt).map((item) => <li key={item.caseId}>
@@ -195,10 +221,24 @@ function OfficeContent({ data }: { data: OfficeData }) {
             </ul>
           )}
         </section>
-        {linked ? <MeterHistory data={meter.data} failed={meter.failed} /> : <section className="oc-panel oc-record" aria-label="Historial de lecturas">
-          <h2>Historial de lecturas</h2>
-          {!readings.length ? <p className="oc-empty">No hay lecturas registradas para este medidor.</p> : (
-            <ul className="oc-list" role="list">
+        <section className="oc-panel oc-record" aria-label="Historial de lecturas">
+          <h2><Gauge size={21} aria-hidden="true" />Historial de lecturas</h2>
+          {linked ? !dailyReadings.length && <p className="oc-empty">
+            {telemetry ? 'No hay capturas en el período.' : meter.failed ? 'El historial de AWS no está disponible.' : 'Consultando el historial en AWS…'}
+          </p> : !readings.length && <p className="oc-empty">No hay lecturas registradas para este medidor.</p>}
+          {!!dailyReadings.length && <ul className="oc-list" role="list" aria-label="Resumen diario">
+            {dailyReadings.map((day) => <li key={day.fecha}>
+              <div>
+                <strong><TelemetryDate date={day.fecha} /></strong>
+                <span className="oc-detail">
+                  {number.format(day.validas)} {day.validas === 1 ? 'válida' : 'válidas'} · {number.format(day.revision)} en revisión
+                </span>
+              </div>
+              <strong className="oc-reading-value">{liters(day.litros)}</strong>
+            </li>)}
+          </ul>}
+          {!linked && !!readings.length && (
+            <ul className="oc-list" role="list" aria-label="Lecturas registradas">
               {newestFirst(readings, (item) => item.takenAt).map((item) => <li key={item.readingId}>
                 <div><strong><DateLabel date={item.takenAt} /></strong><span className="oc-detail">Lectura <span className="oc-code">{item.readingId}</span></span></div>
                 {item.legible ? (
@@ -207,26 +247,91 @@ function OfficeContent({ data }: { data: OfficeData }) {
               </li>)}
             </ul>
           )}
-        </section>}
+        </section>
       </div>
 
-      <section className="oc-panel oc-record" aria-label={linked ? 'Fotos con lectura validada' : 'Fotos del medidor'}>
-        <h2>{linked ? 'Fotos con lectura validada' : 'Fotos del medidor'}</h2>
-        {linked ? <AwsMeterPhotos data={meter.data} failed={meter.failed} /> : !photos.length ? <p className="oc-empty">No hay fotos registradas para este medidor.</p> : (
+      <section className="oc-panel oc-record" aria-label="Fotos del medidor">
+        <h2><Camera size={21} aria-hidden="true" />Fotos del medidor</h2>
+        {linked ? <AwsMeterPhotos data={telemetry} failed={meter.failed} /> :
+          !photos.length ? <p className="oc-empty">No hay fotos registradas para este medidor.</p> : (
           <ul className="oc-photos" role="list">
-            {newestFirst(photos, (item) => item.at).map((item) => <li key={item.id}>
-              <MeterPhoto at={item.at} src={endpoint + '/photos/' + encodeURIComponent(item.id)}
-                detail={item.readingId ? <>Lectura <span className="oc-code">{item.readingId}</span></> : 'Sin lectura asociada'} />
-            </li>)}
+            {newestFirst(photos, (item) => item.at).map((item) => <li key={item.id}><MeterPhoto photo={item} /></li>)}
           </ul>
+        )}
+        {telemetry && (
+          <dl className="oc-photo-summary" aria-label="Resumen del medidor">
+            <div><dt>Capturas válidas</dt><dd>{number.format(telemetry.capturasValidas)}</dd></div>
+            <div><dt>Capturas en revisión</dt><dd>{number.format(telemetry.capturasEnRevision)}</dd></div>
+            <div><dt>Cobertura de lecturas</dt>
+              <dd>{number.format(telemetry.diasConCobertura)} de {number.format(telemetry.diasPeriodo)} {telemetry.diasPeriodo === 1 ? 'día' : 'días'}</dd>
+            </div>
+            <div><dt>Última lectura válida</dt>
+              <dd>{telemetry.ultimaLectura ? <TelemetryDate date={telemetry.ultimaLectura.fecha} /> : 'Sin registro'}</dd>
+            </div>
+            {telemetry.ultimaCaptura && <div>
+              <dt>Última foto recibida por AWS</dt>
+              <dd><TelemetryDate date={telemetry.ultimaCaptura.fecha} /> · {telemetry.ultimaCaptura.estado === 'validada' ? 'Validada' : 'En revisión'}</dd>
+            </div>}
+          </dl>
         )}
       </section>
     </div>
   );
 }
 
-function liters(value: number | null) {
-  return value === null ? 'Sin datos' : number.format(value) + ' L';
+function MeterOverview({ account, data: telemetry, failed, retry }: ReturnType<typeof useTelemetriaOficina> & { account: OfficeData['account'] }) {
+  const titleId = useId();
+  return <section className="oc-panel oc-meter" aria-labelledby={titleId}>
+    <h2 id={titleId}><Gauge size={21} aria-hidden="true" />Lectura del medidor y tarifa</h2>
+    {!telemetry ? <div className="oc-notice">
+      <p role="status">{failed ? 'No pudimos consultar las lecturas y tarifas de AWS.' : 'Consultando el medidor en AWS…'}</p>
+      {failed && <button className="oc-button" type="button" onClick={retry}>Reintentar</button>}
+    </div> : <MeterValues account={account} telemetry={telemetry} failed={failed} />}
+  </section>;
+}
+
+function MeterValues({ account, telemetry, failed }: { account: OfficeData['account']; telemetry: TelemetriaOficina; failed: boolean }) {
+  const { tarifa, cierreMes } = telemetry;
+  const monto = cierreMes.montoReferencialClp;
+  const montoMedido = cierreMes.montoObservadoClp ?? null;
+  return <>
+    {failed && <p role="status">Mostrando la última consulta de AWS disponible.</p>}
+    <dl className="oc-meter-metrics">
+      <div><dt>Lectura acumulada</dt><dd>{liters(telemetry.lecturaAcumuladaLitros)}</dd></div>
+      <div><dt>Consumo observado en {number.format(telemetry.diasPeriodo)} {telemetry.diasPeriodo === 1 ? 'día' : 'días'}</dt>
+        <dd>{liters(telemetry.consumoObservadoLitros)}</dd></div>
+    </dl>
+    {tarifa && <div className="oc-meter-tariff">
+      <h3>Tarifa de referencia</h3>
+      <p>{[tarifa.comuna, tarifa.periodo === 'punta' ? 'Período punta' : 'Período no punta'].filter(Boolean).join(' · ')}</p>
+      <dl className="oc-meter-rates">
+        <div><dt>Cargo fijo</dt><dd>{peso.format(tarifa.cargoFijoClp)}</dd></div>
+        <div><dt>Agua potable</dt><dd>{number.format(tarifa.aguaClpM3)} CLP/m³</dd></div>
+        <div><dt>Alcantarillado</dt><dd>{number.format(tarifa.alcantarilladoClpM3)} CLP/m³</dd></div>
+      </dl>
+      <TariffPdf account={account} data={telemetry} />
+    </div>}
+    <dl className="oc-meter-estimate">
+      <div>
+        <dt>Total aproximado con lo medido</dt>
+        <dd className="oc-meter-amount" data-pending={montoMedido === null}>{montoMedido === null ? 'Sin datos' : peso.format(montoMedido)}</dd>
+      </div>
+      <div>
+        <dt>
+          <span>Cobro estimado</span>
+          {validPeriod.test(cierreMes.mes)
+            ? <time className="oc-meter-period" dateTime={cierreMes.mes}>{formatPeriod(cierreMes.mes)}</time>
+            : <span className="oc-meter-period">Período no disponible</span>}
+        </dt>
+        <dd className="oc-meter-amount" data-pending={monto === null}>{monto === null ? 'Pendiente' : peso.format(monto)}</dd>
+      </div>
+    </dl>
+    {(montoMedido !== null || monto === null) && <p className="oc-detail">
+      {montoMedido !== null && 'El total medido incluye el cargo fijo mensual y el consumo registrado hasta ahora.'}
+      {montoMedido !== null && monto === null && ' '}
+      {monto === null && 'La proyección requiere más días con lecturas válidas.'}
+    </p>}
+  </>;
 }
 
 function TariffPdf({ account, data }: { account: OfficeData['account']; data: TelemetriaOficina }) {
@@ -269,84 +374,31 @@ function TariffPdf({ account, data }: { account: OfficeData['account']; data: Te
   }
 
   return <>
-    <p>
-      <button className="oc-tariff-pdf" type="button" disabled={status === 'loading'} onClick={openPdf}>
-        {status === 'loading' ? 'Generando ficha…' : 'Ficha de tarifa AL3 (PDF)'}
-      </button>
-      {data.tarifa?.comuna && ` · ${data.tarifa.comuna}`}
-      {' · '}{data.tarifa?.periodo === 'punta' ? 'Período punta' : 'Período no punta'}
-    </p>
-    {status === 'error' && <p className="oc-meter-details" role="status">No se pudo abrir la ficha PDF. Intenta nuevamente.</p>}
+    <button className="oc-meter-tariff-source" type="button" disabled={status === 'loading'} onClick={openPdf}>
+      {status === 'loading' ? 'Generando ficha…' : 'Ficha de tarifa (PDF)'}
+    </button>
+    {status === 'error' && <p role="status">No se pudo abrir la ficha PDF. Intenta nuevamente.</p>}
   </>;
-}
-
-function MeterSummary({ account, data, failed, retry }: ReturnType<typeof useTelemetriaOficina> & { account: OfficeData['account'] }) {
-  return <section className="oc-panel oc-meter" aria-labelledby="oc-meter-title">
-    <h2 id="oc-meter-title">Lectura del medidor y tarifa</h2>
-    {!data ? <div className="oc-notice oc-meter-details">
-      <p role="status">{failed ? 'No pudimos consultar las lecturas y tarifas de AWS.' : 'Consultando el medidor en AWS…'}</p>
-      {failed && <button className="oc-button" type="button" onClick={retry}>Reintentar</button>}
-    </div> : <>
-      {failed && <p className="oc-meter-details" role="status">Mostrando la última consulta de AWS disponible.</p>}
-      <dl className="oc-meter-values">
-        <div><dt>Lectura acumulada</dt><dd>{liters(data.lecturaAcumuladaLitros)}</dd></div>
-        <div><dt>Consumo observado en {data.diasPeriodo} días</dt><dd>{liters(data.consumoObservadoLitros)}</dd></div>
-        <div><dt>Total aproximado con lo medido · {formatPeriod(data.cierreMes.mes)}</dt>
-          <dd>{data.cierreMes.montoObservadoClp == null ? 'Sin datos' : peso.format(data.cierreMes.montoObservadoClp)}</dd></div>
-      </dl>
-      <p className="oc-meter-details">
-        AWS OCR · {data.capturasValidas} capturas válidas · {data.capturasEnRevision} en revisión
-        {' · '}Cobertura de {data.diasConCobertura} {data.diasConCobertura === 1 ? 'día' : 'días'}
-      </p>
-      {(data.ultimaCaptura || data.ultimaLectura) && <dl className="oc-meter-times">
-        {data.ultimaCaptura && <div><dt>Última foto recibida por AWS</dt>
-          <dd><DateLabel date={data.ultimaCaptura.fecha} withTime /> · {data.ultimaCaptura.estado === 'validada' ? 'Validada' : 'En revisión'}</dd></div>}
-        {data.ultimaLectura && <div><dt>Última lectura validada</dt>
-          <dd><DateLabel date={data.ultimaLectura.fecha} withTime /></dd></div>}
-      </dl>}
-      <p className="oc-meter-details">
-        {data.cierreMes.montoObservadoClp != null && 'Incluye el cargo fijo mensual y los cargos del consumo medido hasta ahora. '}
-        {data.cierreMes.montoReferencialClp === null
-          ? 'El total al cierre del mes está pendiente por falta de cobertura.'
-          : 'Total proyectado al cierre ' + peso.format(data.cierreMes.montoReferencialClp) + '.'}
-      </p>
-      {data.tarifa && <div className="oc-meter-tariff">
-        <TariffPdf account={account} data={data} />
-        <dl className="oc-meter-rates">
-          <div><dt>Cargo fijo</dt><dd>{peso.format(data.tarifa.cargoFijoClp)}</dd></div>
-          <div><dt>Agua potable</dt><dd>{rateNumber.format(data.tarifa.aguaClpM3)} CLP/m³</dd></div>
-          <div><dt>Alcantarillado</dt><dd>{rateNumber.format(data.tarifa.alcantarilladoClpM3)} CLP/m³</dd></div>
-        </dl>
-      </div>}
-    </>}
-  </section>;
-}
-
-function MeterHistory({ data, failed }: { data: TelemetriaOficina | null; failed: boolean }) {
-  const days = data?.historial.filter(day => day.validas > 0 || day.revision > 0 || day.litros !== null) ?? [];
-  return <section className="oc-panel oc-record" aria-label="Historial de lecturas">
-    <h2>Historial de lecturas</h2>
-    {days.length ? <ul className="oc-list" role="list">{days.map(day => <li key={day.fecha}>
-      <div><strong><DateLabel date={day.fecha} /></strong>
-        <span className="oc-detail">{day.validas} válidas · {day.revision} en revisión</span></div>
-      <strong className="oc-reading-value">{liters(day.litros)}</strong>
-    </li>)}</ul> : <p className="oc-empty">{data ? 'No hay capturas en el período.'
-      : failed ? 'El historial de AWS no está disponible.' : 'Consultando el historial en AWS…'}</p>}
-  </section>;
 }
 
 function AwsMeterPhotos({ data, failed }: { data: TelemetriaOficina | null; failed: boolean }) {
   const photos = (data?.fotosValidadas ?? data?.fotos ?? []).filter(photo => photo.estado === 'validada');
   if (!photos.length) return <p className="oc-empty">{data ? 'Todavía no hay fotos con lectura validada para mostrar.'
     : failed ? 'No pudimos consultar las fotos de AWS.' : 'Consultando fotos del medidor…'}</p>;
-  return <ul className="oc-photos" role="list">{photos.map(photo => <li key={photo.id}>
-    <MeterPhoto at={photo.fecha} src={endpointTelemetria + '/foto/' + encodeURIComponent(photo.id) + '.jpg'}
-      detail="Lectura validada" withTime />
-  </li>)}</ul>;
+
+  return <ul className="oc-photos" role="list">
+    {newestFirst(photos, photo => photo.fecha).map(photo => <li key={photo.id}>
+      <MeterPhoto photo={{ id: photo.id, at: photo.fecha, readingId: null, estado: photo.estado }}
+        src={`${endpointTelemetria}/foto/${encodeURIComponent(photo.id)}.jpg`} />
+    </li>)}
+  </ul>;
 }
 
-function MeterPhoto({ at, src, detail, withTime }: { at: string; src: string; detail: ReactNode; withTime?: boolean }) {
+function MeterPhoto({ photo, src = `${endpoint}/photos/${encodeURIComponent(photo.id)}` }: {
+  photo: OfficeData['photos'][number]; src?: string;
+}) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const capture = photo.estado === 'validada' ? 'Lectura validada' : photo.estado === 'revision' ? 'Captura en revisión' : null;
   return <figure>
     <div className="oc-photo-frame" data-state={status}>
       {status !== 'error' && <img src={src} alt="Foto del medidor de agua" loading="lazy" decoding="async"
@@ -355,8 +407,9 @@ function MeterPhoto({ at, src, detail, withTime }: { at: string; src: string; de
       {status === 'error' && <p role="status"><ImageOff size={18} aria-hidden="true" />No se pudo cargar la foto.</p>}
     </div>
     <figcaption>
-      <strong><DateLabel date={at} withTime={withTime} /></strong>
-      <span className="oc-detail">{detail}</span>
+      <strong>{capture ? <TelemetryDate date={photo.at} /> : <DateLabel date={photo.at} />}</strong>
+      {capture ? <span className="oc-detail oc-photo-status" data-meter-status={photo.estado}>{capture}</span> :
+        <span className="oc-detail">{photo.readingId ? <>Lectura <span className="oc-code">{photo.readingId}</span></> : 'Sin lectura asociada'}</span>}
     </figcaption>
   </figure>;
 }
@@ -373,7 +426,7 @@ function Bills({ bills }: { bills: Bill[] }) {
 
   return <section className="oc-panel oc-bills" aria-labelledby={id}>
     <div className="oc-bills-heading">
-      <h2 id={id}>Boletas y facturas</h2>
+      <h2 id={id}><ReceiptText size={21} aria-hidden="true" />Boletas y facturas</h2>
       <p>El total de cada documento puede incluir saldos anteriores.</p>
     </div>
     {!bills.length ? <p className="oc-empty">No hay boletas ni facturas registradas para esta cuenta.</p> : <>
@@ -478,31 +531,30 @@ function BillingChart({ bills }: { bills: Bill[] }) {
   const id = useId();
   const [showTable, setShowTable] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  if (!bills.length) return <section className="oc-panel oc-chart-panel" aria-labelledby={id}>
-    <h2 id={id}>Gastos facturados del servicio</h2>
-    <p className="oc-empty">Aún no hay documentos de cobro para calcular los gastos facturados.</p>
-  </section>;
   const months = billingMonths(bills);
+  const hasAmounts = months.some(month => month.amount !== null);
+  const hasMissingAmounts = months.some(month => month.state === 'missing_amount');
+  const view = showTable ? 'table' : hasAmounts ? 'chart' : 'empty';
   const { ticks, position } = plotScale(months);
   const baseline = position(0);
   const useCompact = Math.max(...ticks.map(Math.abs)) >= 10_000;
 
-  return <section className="oc-panel oc-chart-panel" aria-labelledby={`${id}-title`}>
+  return <section className="oc-panel oc-chart-panel" data-view={view} aria-labelledby={`${id}-title`}>
     <div className="oc-chart-heading">
       <div>
-        <h2 id={`${id}-title`}>Gastos facturados del servicio</h2>
+        <h2 id={`${id}-title`}><ChartNoAxesColumn size={21} aria-hidden="true" />Gastos facturados del servicio</h2>
         <p id={`${id}-range`} className="oc-chart-range">{formatPeriod(months[0].key)} a {formatPeriod(months[5].key)} · CLP</p>
       </div>
       <button type="button" className="oc-button" aria-controls={`${id}-view`} onClick={() => {
         setActive(null);
         setShowTable((value) => !value);
-      }}>{showTable ? 'Ver gráfico' : 'Ver tabla'}</button>
+      }}>{showTable ? (hasAmounts ? 'Ver gráfico' : 'Ver resumen') : 'Ver tabla'}</button>
     </div>
-    <p className="oc-chart-note" id={`${id}-note`}>
+    {view !== 'empty' && <p className="oc-chart-note" id={`${id}-note`}>
       {bills.length ? 'Seis meses hasta el último período facturado.' : 'Últimos seis meses, incluido el actual.'}{' '}
       No incluye saldos anteriores. Si falta un monto del servicio, no se muestra una suma parcial.
-    </p>
-    <div id={`${id}-view`}>
+    </p>}
+    <div className="oc-chart-body" id={`${id}-view`}>
       {showTable ? (
         <table className="oc-table oc-month-table" aria-labelledby={`${id}-title`} aria-describedby={`${id}-range ${id}-note`}>
           <thead><tr><th scope="col">Mes</th><th scope="col">Monto del servicio (CLP)</th></tr></thead>
@@ -510,8 +562,18 @@ function BillingChart({ bills }: { bills: Bill[] }) {
             <th scope="row">{formatPeriod(month.key)}</th><td>{monthlyValue(month)}</td>
           </tr>)}</tbody>
         </table>
+      ) : view === 'empty' ? (
+        <div className="oc-chart-placeholder">
+          <span className="oc-chart-placeholder-icon"><ReceiptText size={19} aria-hidden="true" /></span>
+          <div>
+            <strong>{hasMissingAmounts ? 'Montos del servicio no disponibles' : 'Sin gastos facturados'}</strong>
+            <p>{hasMissingAmounts
+              ? 'Faltan montos del servicio para mostrar el total de cada mes facturado.'
+              : 'Los gastos aparecerán cuando se registren documentos de cobro.'}</p>
+          </div>
+        </div>
       ) : <>
-        <div className="oc-chart" role="group" aria-labelledby={`${id}-title`} aria-describedby={`${id}-range ${id}-note`}
+        <div className="oc-chart" data-zero-only={ticks.length === 1} role="group" aria-labelledby={`${id}-title`} aria-describedby={`${id}-range ${id}-note`}
           onPointerLeave={(event) => {
             const focused = event.currentTarget.querySelector<HTMLElement>('button:focus-visible');
             setActive((value) => value && (focused?.dataset.period ?? null));

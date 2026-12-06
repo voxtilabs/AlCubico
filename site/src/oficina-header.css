@@ -1,0 +1,148 @@
+.oc-masthead {
+  position: relative;
+  z-index: 3;
+  border-bottom: 1px solid rgb(9 48 80 / 24%);
+  background: var(--oc-navy, #074d84);
+  color: #fff;
+}
+
+[data-office-mode='dia'] .oc-masthead {
+  border-bottom-color: var(--border);
+  background: var(--bg-raised);
+  color: var(--text-body);
+}
+
+[data-office-mode='dia'] .oc-signout { color: var(--action-text); }
+
+[data-office-mode='noche'] .oc-masthead { border-bottom-color: var(--border); color: var(--text); }
+[data-office-mode='noche'] .oc-profile-panel { box-shadow: 0 14px 32px rgb(0 0 0 / 42%); }
+
+.oc-masthead-inner {
+  display: flex;
+  min-height: 61px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.oc-masthead-brand {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.oc-masthead-logo { width: 104px; height: auto; display: block; }
+[data-office-mode='dia'] .oc-masthead-logo { filter: brightness(0); }
+
+@media (forced-colors: active) {
+  @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+    .oc-masthead-brand::after {
+      position: absolute;
+      inset: 0;
+      -webkit-mask: url('/marca-orilla.png') center / contain no-repeat;
+      mask: url('/marca-orilla.png') center / contain no-repeat;
+      forced-color-adjust: none;
+      background: CanvasText;
+      pointer-events: none;
+      content: "";
+    }
+    .oc-masthead-logo { opacity: 0; }
+  }
+}
+
+.oc-masthead-tools { display: flex; min-width: 0; align-items: center; gap: 7px; }
+.oc-masthead-control {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: .875rem;
+  font-weight: 575;
+  white-space: nowrap;
+}
+
+.oc-masthead-control:is(:hover, [aria-expanded='true']) {
+  border-color: var(--border);
+  background: var(--bg-rest);
+}
+
+.oc-masthead .oc-masthead-control:focus-visible { outline-color: var(--focus); outline-offset: 2px; }
+.oc-masthead-control svg { flex: 0 0 auto; }
+.oc-masthead-control[aria-disabled='true'] { opacity: .65; cursor: wait; }
+.oc-profile { position: relative; padding-inline-start: 8px; }
+.oc-profile::before {
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid var(--border);
+  content: "";
+  pointer-events: none;
+}
+.oc-profile-trigger { padding-inline: 9px; }
+.oc-profile-trigger[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
+.oc-profile-panel {
+  position: absolute;
+  inset: calc(100% + 9px) 0 auto auto;
+  width: min(17rem, calc(100vw - 2rem));
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--bg-raised);
+  box-shadow: 0 12px 30px rgb(0 28 52 / 22%);
+}
+
+.oc-profile-panel[hidden] { display: none; }
+.oc-profile-title { margin-bottom: 4px; padding: 8px 10px 11px; border-bottom: 1px solid var(--border); }
+.oc-profile-title p { font-size: .75rem; font-weight: 600; }
+.oc-profile-title strong { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.oc-signout {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  background: transparent;
+  font-size: .875rem;
+  font-weight: 600;
+  text-align: start;
+}
+.oc-signout:hover:enabled { background: var(--bg-rest); }
+.oc-container .oc-session-error {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn-soft-br);
+  border-radius: 8px;
+  color: var(--warn);
+  background: var(--warn-soft);
+  font-size: .875rem;
+}
+.oc-session-error svg { flex: 0 0 auto; align-self: center; }
+
+@media (max-width: 520px) {
+  .oc-masthead-inner { min-height: 56px; }
+  .oc-masthead-logo { width: 90px; }
+  .oc-masthead-tools { gap: 5px; }
+  .oc-masthead-control { min-width: 44px; }
+  .oc-masthead-control > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .oc-profile { padding-inline-start: 5px; }
+}

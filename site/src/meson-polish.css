@@ -1,14 +1,7 @@
 /* Mesón: bandeja de tres paneles (lista · hilo · ficha), separada de la cuenta del cliente.
    Escritorio: tres columnas. Tableta: lista + hilo o ficha. Móvil: un panel por vez. */
 
-#root:has(> .admin-shell) { display: flex; flex-direction: column; height: 100dvh; }
 .admin-shell { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; line-height: 1.5; }
-.admin-topbar { flex: 0 0 auto; border-bottom: 1px solid var(--border); background: var(--bg-raised); }
-.admin-topbar-inner { display: flex; min-height: 56px; align-items: center; justify-content: space-between; gap: 12px; padding-inline: clamp(12px, 3vw, 24px); }
-.admin-brand { display: flex; align-items: center; gap: 10px; font-size: 16px; }
-.admin-brand strong { font-weight: 600; }
-.admin-context { color: var(--text-muted); font-size: 12px; }
-.admin-topbar-actions { display: flex; align-items: center; gap: 8px; }
 .admin-main { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .admin-alert { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--warn-soft-br); background: var(--warn-soft); color: var(--warn); }
 .admin-meta { color: var(--text-muted); font-size: 13px; }
@@ -21,7 +14,6 @@
 
 /* --- panel izquierdo: lista compacta de casos --- */
 .meson-list-head { flex: 0 0 auto; padding: 14px 16px 10px; }
-.meson-list-head h1 { margin: 0; font-size: 22px; font-weight: 600; }
 .meson-search { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg); color: var(--text-muted); }
 .meson-search:focus-within { border-color: var(--focus); }
 .meson-search input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; color: var(--text-body); outline: none; }
@@ -45,7 +37,6 @@
 .row-state { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text-muted); font-size: 11px; font-weight: 600; }
 .row-state-warn { border-color: var(--warn-soft-br); background: var(--warn-soft); color: var(--warn); }
 .meson-empty { padding: 24px 16px; color: var(--text-body); }
-.meson-list-foot { flex: 0 0 auto; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 
 /* --- controles de retorno y de acceso a la ficha (ocultos en escritorio) --- */
 .meson-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: 0 0 auto; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--action-text); font-size: 13px; }
@@ -58,9 +49,7 @@
 .hilo-person { flex: 1; min-width: 0; }
 .hilo-person h2 { margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hilo-person p { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meson-traffic { flex: 0 0 auto; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--chrome); }
 .admin-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; }
-.hilo-empty-events { padding: 16px 4px; }
 .panel-empty { display: grid; flex: 1; align-content: center; gap: 4px; padding: 24px; }
 .panel-empty h2 { margin: 0; font-size: 16px; font-weight: 600; }
 
@@ -76,7 +65,7 @@
 .admin-reply { flex: 0 0 auto; border-top: 1px solid var(--border); padding: 12px 16px; }
 .admin-reply form { display: grid; gap: 8px; }
 .admin-reply label { color: var(--text-muted); font-size: 12px; }
-.admin-reply textarea { width: 100%; min-height: 72px; padding: 8px 12px; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); }
+.admin-reply textarea { width: 100%; min-height: 72px; max-height: min(180px, 24dvh); padding: 8px 12px; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); }
 .admin-reply-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-secondary { min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-body); font-weight: 500; }
 .admin-secondary:hover { background: var(--bg-rest); }
@@ -101,12 +90,12 @@
 .ficha-action { margin-top: 12px; }
 
 /* --- rangos --- */
-@media (min-width: 1081px) {
+@media (min-width: 1000px) {
   .meson-back, .meson-ficha-btn { display: none; }
 }
 
 /* Tableta: la ficha reemplaza al hilo sin ocultar la lista. */
-@media (max-width: 1080px) {
+@media (width < 1000px) {
   .meson { grid-template-columns: minmax(280px, 320px) minmax(0, 1fr); }
   .meson-ficha, .meson-hilo .meson-back { display: none; }
   .meson[data-panel="ficha"] .meson-hilo { display: none; }
@@ -115,7 +104,6 @@
 
 /* Móvil: un panel por vez, con retorno explícito. */
 @media (max-width: 720px) {
-  .admin-topbar-inner { min-height: 52px; }
   .meson { display: block; }
   .meson-lista, .meson-hilo, .meson-ficha { position: absolute; inset: 0; display: none; }
   .meson[data-panel="lista"] .meson-lista { display: flex; }

@@ -1,16 +1,17 @@
 import { GestionAdmin } from './GestionAdmin';
 import { OficinaCliente } from './OficinaCliente';
+import { OficinaHeader } from './OficinaHeader';
 import { EnviosCaso } from './EnviosCaso';
-import { Access, type Session } from './Access';
+import { Access, type Session, type SessionActions } from './Access';
 import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Check, ClipboardList, Droplets,
-  Image, Moon, Search, Send, ShieldCheck, Sun, Waves, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Check, Image, Search, Send, ShieldCheck, Waves, X,
 } from 'lucide-react';
 import './app.css';
 import './meson-polish.css';
+import './portal-visual.css';
 import {
   channelLabel, fechaCorta, formatM3, horaCorta, horaCortaDeTiempo,
   loadCases, loadChannelMessages, loadVoxiaCalls, postReply,
@@ -25,7 +26,7 @@ function readRoute() {
   return [adminPath,'#/admin/lecturas','#/admin/cobranza'].includes(window.location.hash) ? window.location.hash : clientPath;
 }
 
-function App({ session }: { session: Session }) {
+function App({ session, sessionActions }: { session: Session; sessionActions: SessionActions }) {
   const [route, setRoute] = useState(readRoute);
   const admin = session.role === 'admin';
   const [cases, setCases] = useState<CaseItem[] | null>(null);
@@ -101,25 +102,34 @@ function App({ session }: { session: Session }) {
     return true;
   }
 
-  const shared = {
-    mode, onMode: () => setMode(mode === 'dia' ? 'noche' : 'dia'), append,
-    storeError, clearStoreError: () => setStoreError(null),
-    dbDown: adminDbDown, readOnly,
-  };
-  if (!admin) return <OficinaCliente mode={mode} onMode={shared.onMode} />;
-  const area=route.endsWith('/lecturas')?'lecturas':route.endsWith('/cobranza')?'cobranza':'atencion';
-  return <><nav className="gestion-nav" aria-label="Administración de AlCubico">{([['atencion','Atención',adminPath],['lecturas','Lecturas','#/admin/lecturas'],['cobranza','Cobranza','#/admin/cobranza']] as const).map(([id,label,href])=><a key={id} href={href} aria-current={area===id?'page':undefined}>{label}</a>)}</nav>
-    {area!=='atencion'?<GestionAdmin key={area} area={area}/>:cases?<AdminPortal key={route} {...shared} cases={cases}/>:<main className="login-shell"><p>{adminDbDown?'No se pudo cargar la bandeja.':'Cargando la bandeja…'}</p></main>}</>;
-
+  const onMode = () => setMode((current) => current === 'dia' ? 'noche' : 'dia');
+  if (!admin) return <OficinaCliente mode={mode} onMode={onMode} sessionActions={sessionActions} />;
+  const area = route.endsWith('/lecturas') ? 'lecturas' : route.endsWith('/cobranza') ? 'cobranza' : 'atencion';
+  return <div className="portal-admin-shell" data-office-mode={mode} data-area={area}>
+    <SkipLink target={area === 'atencion' ? 'admin-main' : 'gestion-main'} />
+    <OficinaHeader mode={mode} onMode={onMode} accountLabel="Operaciones" sessionActions={sessionActions} navigation={
+      <nav className="gestion-nav" aria-label="Administración de AlCubico">
+        {([
+          ['atencion', 'Atención', adminPath],
+          ['lecturas', 'Lecturas', '#/admin/lecturas'],
+          ['cobranza', 'Cobranza', '#/admin/cobranza'],
+        ] as const).map(([id, label, href]) =>
+          <a key={id} href={href} aria-current={area === id ? 'page' : undefined}>{label}</a>)}
+      </nav>
+    } />
+    {area !== 'atencion' ? <GestionAdmin key={area} area={area} /> : cases
+      ? <AdminPortal key={route} cases={cases} append={append} storeError={storeError}
+          clearStoreError={() => setStoreError(null)} readOnly={readOnly} />
+      : <main className="admin-main" id="admin-main" tabIndex={-1}>
+          <p role={adminDbDown ? 'alert' : 'status'}>{adminDbDown ? 'No se pudo cargar la bandeja.' : 'Cargando la bandeja…'}</p>
+        </main>}
+  </div>;
 }
 
 type PortalProps = {
-  mode: 'dia' | 'noche';
-  onMode: () => void;
   append: (id: string, entry: NewClaimEvent) => Promise<boolean>;
   storeError: string | null;
   clearStoreError: () => void;
-  dbDown: boolean;
   readOnly: boolean;
 };
 
@@ -167,7 +177,7 @@ function portalMessages(item: CaseItem) {
   return sortEvents(item.events).filter((event): event is Exclude<ClaimEvent, { kind: 'transcript' }> => event.channel === 'web' && event.kind === 'message');
 }
 
-function AdminPortal({ mode, onMode, cases, append, storeError, clearStoreError, readOnly }: PortalProps & { cases: CaseItem[] }) {
+function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: PortalProps & { cases: CaseItem[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AdminFilter>('review');
@@ -215,26 +225,18 @@ function AdminPortal({ mode, onMode, cases, append, storeError, clearStoreError,
 
   return (
     <div className="admin-shell">
-      <SkipLink target="admin-main" />
-      <header className="admin-topbar">
-        <div className="admin-topbar-inner">
-          <div className="admin-brand"><span className="brand-mark"><Droplets size={16} strokeWidth={1.5} aria-hidden="true" /></span><strong>AlCubico</strong><span className="brand-divider" aria-hidden="true">/</span><span className="admin-context">Bandeja</span></div>
-          <div className="admin-topbar-actions">
-            <button className="icon-button" type="button" onClick={onMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={16} strokeWidth={1.5} aria-hidden="true" /> : <Sun size={16} strokeWidth={1.5} aria-hidden="true" />}</button>
-          </div>
-        </div>
-      </header>
       <main className="admin-main" id="admin-main" tabIndex={-1}>
+        <h1 className="sr-only">Atención</h1>
         {storeError ? <div className="admin-alert" role="alert"><span>{storeError}</span><button className="icon-button" type="button" onClick={clearStoreError} aria-label="Cerrar aviso"><X size={16} strokeWidth={1.5} aria-hidden="true" /></button></div> : null}
         <div className="meson" data-panel={panel}>
           <section className="meson-lista" aria-labelledby="queue-title">
             <div className="meson-list-head">
-              <h1 id="queue-title" tabIndex={-1}>Bandeja</h1>
+              <h2 id="queue-title" tabIndex={-1}>Bandeja</h2>
             </div>
             <label className="meson-search">
               <Search size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className="sr-only">Buscar cuenta o reclamo</span>
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cuenta o reclamo" />
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cuenta o reclamo" />
             </label>
             <div className="admin-filters" role="group" aria-label="Filtrar casos">
               {adminFilters.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
@@ -306,6 +308,7 @@ function AdminCaseDetail({ item, append, readOnly, onBack, onOpenFicha }: {
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [item.caseId]);
   const events = [...portalMessages(item), ...waMessages, ...(voice?.calls ?? [])].sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
+  const calls = voice?.calls.length ?? 0;
 
   useEffect(() => {
     if (composing) replyInput.current?.focus();
@@ -341,9 +344,14 @@ function AdminCaseDetail({ item, append, readOnly, onBack, onOpenFicha }: {
           <h2 id="admin-case-title" tabIndex={-1}>{item.subject}</h2>
           <p><span className="mono">{item.accountId}</span>{item.address ? ` · ${item.address}` : ''} · <span className="mono">{item.caseId}</span></p>
         </div>
-        <button id="ver-ficha" className="meson-ficha-btn" type="button" onClick={onOpenFicha} aria-label={`Ver la ficha del caso ${item.caseId}`}><ClipboardList size={15} strokeWidth={1.5} aria-hidden="true" /><span>Ficha</span></button>
+        <button id="ver-ficha" className="meson-ficha-btn" type="button" onClick={onOpenFicha} aria-label={`Ver la ficha del caso ${item.caseId}`}>Ficha</button>
       </div>
-      <p className="meson-traffic admin-meta">{waFailed ? 'No se pudo actualizar WhatsApp · ' : ''}{voiceFailed ? 'No se pudieron actualizar las llamadas' : voice?.enabled ? `Voz SIP · ${voice.calls.length} llamadas vinculadas (últimas 10)` : 'Sin llamadas vinculadas'} </p>
+      <p className="meson-traffic admin-meta">
+        {waFailed && 'No se pudo actualizar WhatsApp · '}
+        {voiceFailed ? 'No se pudieron actualizar las llamadas' : voice?.enabled
+          ? `Voz SIP · ${calls === 1 ? '1 llamada vinculada' : `${calls} llamadas vinculadas`} (últimas 10)`
+          : 'Sin llamadas vinculadas'}
+      </p>
       <div className="admin-thread">
         {events.length ? <ol className="admin-events" aria-label="Historial cronológico del caso" data-case={item.caseId}>
           {events.map((entry) => entry.kind === 'transcript' ? <li key={entry.id} className="admin-event" data-channel="sip">
@@ -355,10 +363,10 @@ function AdminCaseDetail({ item, append, readOnly, onBack, onOpenFicha }: {
             <div className="admin-event-meta"><strong>{entry.actor === 'customer' ? 'Cliente' : entry.actor === 'agent' ? 'Atención' : 'Sistema'}</strong><span>{channelLabel[entry.channel]}</span><EventTime at={entry.at} /></div>
             <p>{entry.note}</p>
           </li>)}
-        </ol> : <p className="admin-meta hilo-empty-events">Todavía no hay conversaciones vinculadas a este caso.</p>}
+        </ol> : <p className="hilo-empty-events admin-meta">Todavía no hay conversaciones vinculadas a este caso.</p>}
       </div>
       {!readOnly && <div className="admin-reply">
-        {!composing ? <button ref={replyButton} className="admin-secondary" type="button" onClick={toggleReply}>Redactar respuesta</button> : <form onSubmit={saveReply}>
+        {!composing ? <button ref={replyButton} className="admin-secondary admin-start-reply" type="button" onClick={toggleReply}>Redactar respuesta</button> : <form onSubmit={saveReply}>
           <label htmlFor="reply-input">Respuesta manual</label>
           <textarea ref={replyInput} id="reply-input" rows={3} maxLength={1000} readOnly={!!pending} value={reply} onChange={(event) => setReply(event.target.value)} aria-describedby="admin-reply-hint" />
           <div className="admin-reply-actions"><button className="send-button" type="submit" disabled={!reply.trim() || !!pending}>Registrar en el portal</button><button className="admin-secondary" type="button" onClick={toggleReply}>Cerrar redactor</button></div>
@@ -442,4 +450,6 @@ function AdminCaseFicha({ item, append, readOnly, onBack }: {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Access>{session => <App session={session} />}</Access>);
+createRoot(document.getElementById('root')!).render(
+  <Access>{(session, sessionActions) => <App session={session} sessionActions={sessionActions} />}</Access>,
+);

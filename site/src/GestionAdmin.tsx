@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import { AlertCircle } from 'lucide-react';
 import './gestion-admin.css';
 
 type Reading={accountId:string; address:string;meter:string;readingId:string;takenAt:string;legible:boolean;value:number|null;deltaM3:number|null;result:'comparable'|'ilegible'|'sin_base'|'retroceso'|'unidad';photos:number};
@@ -9,6 +10,9 @@ const time=new Intl.DateTimeFormat('es-CL',{dateStyle:'short',timeZone:'America/
 const labels={comparable:'Comparable',ilegible:'Lectura ilegible',sin_base:'Sin base de comparación',retroceso:'Retroceso',unidad:'Cambio de unidad',paid:'Pagada',unpaid:'Impaga',unknown:'Pago por confirmar'};
 function periodNow(){const parts=new Intl.DateTimeFormat('en',{year:'numeric',month:'2-digit',timeZone:'America/Santiago'}).formatToParts(new Date());return ['year','month'].map(k=>parts.find(p=>p.type===k)?.value).join('-');}
 function status(r:Row){return 'folio' in r?(r.overdue?'Impaga vencida':labels[r.paymentStatus]):labels[r.result];}
+function needsReview(row: Row) {
+  return 'folio' in row ? row.overdue : row.result === 'ilegible';
+}
 function columns(r:Row){return 'folio' in r?[r.accountId,r.address,r.folio,r.dueDate,clp.format(r.totalClp),status(r)]:[r.accountId,r.meter,time.format(new Date(r.takenAt)),r.value===null?'Sin lectura':String(r.value),r.deltaM3===null?'No calculable':String(r.deltaM3),String(r.photos),status(r)];}
 function csvCell(s:string){return '"'+(/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';}
 export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
@@ -19,8 +23,68 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
  const filtered=rows.filter(r=>{const match=filter==='all'||('folio' in r?(filter===r.paymentStatus||filter==='overdue'&&r.overdue):filter==='review'?r.result!=='comparable':r.result==='comparable');return match&&[r.accountId,r.address,'folio' in r?r.folio:r.meter].join(' ').toLocaleLowerCase('es-CL').includes(q.trim().toLocaleLowerCase('es-CL'));});
  const headers=billing?['Cuenta','Dirección','Folio','Vencimiento','Total documento','Estado']:['Cuenta','Medidor','Fecha','Lectura (m³)','Diferencia (m³)','Fotos','Control'];
  function descargar(){const body=[headers,...filtered.map(columns)].map(r=>r.map(csvCell).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob(['﻿'+body],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`alcubico-${area}-${period}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- return <main className="gestion" id="gestion-main"><header><p className="eyebrow">Administración de suministros</p><h1>{billing?'Cobranza':'Control de lecturas'}</h1><p>{billing?'Documentos emitidos, vencimientos y estado de pago por cuenta.':'Lecturas del período, comparación con la anterior y evidencia disponible.'}</p></header>
- <div className="gestion-toolbar"><label>Período<input type="month" value={period} onChange={e=>setPeriod(e.target.value)}/></label><label>Buscar<input type="search" placeholder={billing?'Cuenta, dirección o folio':'Cuenta, dirección o medidor'} value={q} onChange={e=>setQ(e.target.value)}/></label><label>Estado<select aria-label="Estado" value={filter} onChange={e=>setFilter(e.target.value)}>{actions.map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label><button type="button" disabled={!filtered.length||state!=='ready'} onClick={descargar}>Exportar selección (CSV)</button></div>
- {state==='error'?<p role="alert">No se pudo cargar el período. <button onClick={()=>setRetry(x=>x+1)}>Reintentar</button></p>:state==='invalid'?<p>Selecciona un período válido.</p>:state!=='ready'?<p role="status">Consultando período…</p>:<><p role="status">{filtered.length} de {rows.length} {billing?'documentos':'lecturas'}</p>{filtered.length?<div className="gestion-scroll" tabIndex={0} aria-label="Registros del período"><table><caption className="sr-only">{billing?'Cobranza':'Lecturas'} · {period}</caption><thead><tr>{headers.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={'folio' in r?`${r.accountId}:${r.kind}:${r.folio}`:r.readingId}>{columns(r).map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table></div>:<p>{rows.length?'No hay resultados para estos filtros.':'No hay registros para este período.'}</p>}</>}
- <p className="gestion-note">{billing?'El estado proviene del registro de cobranza. Un envío por WhatsApp o correo no acredita un pago.':'La diferencia compara dos lecturas legibles del mismo suministro. No equivale a un cargo aprobado.'}</p></main>;
+ return <main className="gestion" id="gestion-main" tabIndex={-1}>
+   <header className="gestion-hero gestion-boundary">
+     <p className="gestion-eyebrow">Administración de suministros</p>
+     <h1>{billing ? 'Cobranza' : 'Control de lecturas'}</h1>
+     <p className="gestion-description">{billing ? 'Documentos emitidos, vencimientos y estado de pago por cuenta.' : 'Lecturas del período, comparación con la anterior y evidencia disponible.'}</p>
+   </header>
+
+   <div className="gestion-boundary gestion-content">
+     <div className="gestion-toolbar" role="group" aria-label="Filtros del período">
+       <label>Período
+         <input
+           type="month"
+           value={period}
+           onChange={event => setPeriod(event.target.value)}
+           aria-invalid={state === 'invalid' || undefined}
+           aria-describedby={state === 'invalid' ? 'gestion-period-feedback' : undefined}
+         />
+       </label>
+       <label>Buscar
+         <input type="search" placeholder={billing ? 'Cuenta, dirección o folio' : 'Cuenta, dirección o medidor'} value={q} onChange={event => setQ(event.target.value)} />
+       </label>
+       <label>Estado
+         <select value={filter} onChange={event => setFilter(event.target.value)}>
+           {actions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+         </select>
+       </label>
+       <button type="button" className="gestion-button gestion-export" disabled={!filtered.length || state !== 'ready'} onClick={descargar}>
+         Exportar selección (CSV)
+       </button>
+     </div>
+
+     {state === 'error' ? <div className="gestion-feedback">
+         <p role="alert"><AlertCircle size={18} aria-hidden="true" /> No se pudo cargar el período.</p>
+         <button type="button" className="gestion-button" onClick={() => setRetry(current => current + 1)}>Reintentar</button>
+       </div>
+       : state === 'invalid' ? <p className="gestion-feedback" id="gestion-period-feedback">Selecciona un período válido.</p>
+       : state !== 'ready' ? <p className="gestion-feedback" role="status">Consultando período…</p>
+       : <>
+           <div className="gestion-results">
+             <p role="status">{filtered.length} de {rows.length} {billing ? 'documentos' : 'lecturas'}</p>
+             {filtered.length > 0 && <p className="gestion-scroll-hint">Desplaza la tabla para ver más columnas.</p>}
+           </div>
+           {filtered.length > 0 ? <div className="gestion-scroll" tabIndex={0} role="region" aria-label="Registros del período">
+             <table>
+               <caption className="sr-only">{billing ? 'Cobranza' : 'Lecturas'} · {period}</caption>
+               <thead><tr>{headers.map(header => <th scope="col" key={header}>{header}</th>)}</tr></thead>
+               <tbody>
+                 {filtered.map(row => <tr key={'folio' in row ? row.accountId + ':' + row.kind + ':' + row.folio : row.readingId}>
+                   {columns(row).map((value, index) => index === 0
+                     ? <th scope="row" key={index}>{value}</th>
+                     : <td key={index} className={index === headers.length - 1 && needsReview(row) ? 'gestion-review' : undefined}>{value}</td>)}
+                 </tr>)}
+               </tbody>
+             </table>
+           </div> : <p className="gestion-empty">
+             {rows.length ? 'No hay resultados para estos filtros.' : 'No hay registros para este período.'}
+           </p>}
+         </>}
+
+     <p className="gestion-note">
+       {billing ? 'El estado proviene del registro de cobranza. Un envío por WhatsApp o correo no acredita un pago.' : 'La diferencia compara dos lecturas legibles del mismo suministro. No equivale a un cargo aprobado.'}
+     </p>
+   </div>
+ </main>;
 }
