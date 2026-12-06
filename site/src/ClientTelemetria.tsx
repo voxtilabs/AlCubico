@@ -8,6 +8,7 @@ type Telemetria = {
   diasPeriodo: number; diasConCobertura: number; capturasValidas: number; capturasEnRevision: number;
   ultimaLectura: { fecha: string; confianza: number | null } | null;
   ultimaCaptura: { fecha: string; estado: 'validada' | 'revision' } | null;
+  fotos: Array<{ id: string; fecha: string; estado: 'validada' | 'revision' }>;
   historial: Array<{ fecha: string; litros: number | null; validas: number; revision: number }>;
   patronConsumo: 'sin_historial' | 'normal' | 'aumento_puntual' | 'anormal_sostenido';
   tarifa: { comuna: string; prestador: string; fuente: string; periodo: 'punta' | 'no_punta';
@@ -30,6 +31,7 @@ const mes = new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', month: 'long', y
 const momento = new Intl.DateTimeFormat('es-CL', {
   timeZone: 'America/Santiago', dateStyle: 'short', timeStyle: 'short',
 });
+const base = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
 
 function litros(value: number | null) {
   return value === null ? 'Sin datos' : numero.format(value) + ' L';
@@ -42,7 +44,6 @@ export function ClientTelemetria({ historial }: { historial: boolean }) {
   useEffect(() => {
     let stopped = false;
     const controller = new AbortController();
-    const base = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
     async function refresh() {
       try {
         const response = await fetch(base + '/api/telemetria', { cache: 'no-store', signal: controller.signal });
@@ -118,6 +119,21 @@ export function ClientTelemetria({ historial }: { historial: boolean }) {
           {' · '}<a href={tarifa.fuente}>Tarifa {tarifa.periodo === 'punta' ? 'punta' : 'no punta'} de {tarifa.prestador}</a>
         </p>}
       </section>
+      {data.fotos?.length > 0 && <section className="detail-section" aria-labelledby="fotos-medidor">
+        <div className="section-title"><h2 id="fotos-medidor">Fotos recientes del medidor</h2></div>
+        <div className="telemetria-fotos">
+          {data.fotos.map(foto => {
+            const url = base + '/api/telemetria/foto/' + foto.id + '.jpg';
+            const fecha = momento.format(new Date(foto.fecha));
+            return <figure key={foto.id}>
+              <a href={url} download={`medidor-${foto.fecha.replace(/[:.]/g, '-')}.jpg`}>
+                <img src={url} loading="lazy" width="320" height="240" alt={`Descargar foto del medidor del ${fecha}`} />
+              </a>
+              <figcaption><time dateTime={foto.fecha}>{fecha}</time> · {foto.estado === 'validada' ? 'Validada' : 'En revisión'}</figcaption>
+            </figure>;
+          })}
+        </div>
+      </section>}
     </div>
   );
 }
