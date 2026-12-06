@@ -11,7 +11,7 @@ const labels={comparable:'Comparable',ilegible:'Lectura ilegible',sin_base:'Sin 
 function periodNow(){const parts=new Intl.DateTimeFormat('en',{year:'numeric',month:'2-digit',timeZone:'America/Santiago'}).formatToParts(new Date());return ['year','month'].map(k=>parts.find(p=>p.type===k)?.value).join('-');}
 function status(r:Row){return 'folio' in r?(r.overdue?'Impaga vencida':labels[r.paymentStatus]):labels[r.result];}
 function needsReview(row: Row) {
-  return 'folio' in row ? row.overdue : row.result === 'ilegible';
+  return 'folio' in row ? row.overdue : row.result !== 'comparable';
 }
 function columns(r:Row){return 'folio' in r?[r.accountId,r.address,r.folio,r.dueDate,clp.format(r.totalClp),status(r)]:[r.accountId,r.meter,time.format(new Date(r.takenAt)),r.value===null?'Sin lectura':String(r.value),r.deltaM3===null?'No calculable':String(r.deltaM3),String(r.photos),status(r)];}
 function csvCell(s:string){return '"'+(/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';}
@@ -22,6 +22,8 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
  const actions=billing?[['all','Todos'],['unpaid','Impagas'],['overdue','Vencidas'],['paid','Pagadas'],['unknown','Por confirmar']]:[['all','Todas'],['review','Requieren revisión'],['comparable','Comparables']];
  const filtered=rows.filter(r=>{const match=filter==='all'||('folio' in r?(filter===r.paymentStatus||filter==='overdue'&&r.overdue):filter==='review'?r.result!=='comparable':r.result==='comparable');return match&&[r.accountId,r.address,'folio' in r?r.folio:r.meter].join(' ').toLocaleLowerCase('es-CL').includes(q.trim().toLocaleLowerCase('es-CL'));});
  const headers=billing?['Cuenta','Dirección','Folio','Vencimiento','Total documento','Estado']:['Cuenta','Medidor','Fecha','Lectura (m³)','Diferencia (m³)','Fotos','Control'];
+ const dirty=filter!=='all'||q.trim()!=='';
+ const priorityCount=rows.filter(needsReview).length;
  function descargar(){const body=[headers,...filtered.map(columns)].map(r=>r.map(csvCell).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob(['﻿'+body],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`alcubico-${area}-${period}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  return <main className="gestion" id="gestion-main" tabIndex={-1}>
    <header className="gestion-hero gestion-boundary">
@@ -45,7 +47,7 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
          <input type="search" placeholder={billing ? 'Cuenta, dirección o folio' : 'Cuenta, dirección o medidor'} value={q} onChange={event => setQ(event.target.value)} />
        </label>
        <label>Estado
-         <select value={filter} onChange={event => setFilter(event.target.value)}>
+         <select aria-label="Estado" value={filter} onChange={event => setFilter(event.target.value)}>
            {actions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
          </select>
        </label>
@@ -63,7 +65,8 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
        : <>
            <div className="gestion-results">
              <p role="status">{filtered.length} de {rows.length} {billing ? 'documentos' : 'lecturas'}</p>
-             {filtered.length > 0 && <p className="gestion-scroll-hint">Desplaza la tabla para ver más columnas.</p>}
+             {dirty ? <button type="button" className="gestion-action" onClick={()=>{setFilter('all');setQ('');}}>Limpiar filtros</button>
+               : priorityCount>0 && <button type="button" className="gestion-action" onClick={()=>setFilter(billing?'overdue':'review')}>{billing?'Ver vencidas':'Revisar incidencias'} ({priorityCount})</button>}
            </div>
            {filtered.length > 0 ? <div className="gestion-scroll" tabIndex={0} role="region" aria-label="Registros del período">
              <table>
@@ -73,7 +76,7 @@ export function GestionAdmin({area}:{area:'lecturas'|'cobranza'}){
                  {filtered.map(row => <tr key={'folio' in row ? row.accountId + ':' + row.kind + ':' + row.folio : row.readingId}>
                    {columns(row).map((value, index) => index === 0
                      ? <th scope="row" key={index}>{value}</th>
-                     : <td key={index} className={index === headers.length - 1 && needsReview(row) ? 'gestion-review' : undefined}>{value}</td>)}
+                     : <td key={index} data-label={headers[index]} className={index === headers.length - 1 && needsReview(row) ? 'gestion-review' : undefined}>{value}</td>)}
                  </tr>)}
                </tbody>
              </table>

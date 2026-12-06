@@ -120,3 +120,15 @@
   .gestion-toolbar { grid-template-columns: minmax(0, 1fr); }
   .gestion-export { justify-self: stretch; }
 }
+
+.gestion-action { background: transparent; border: 0; padding: 8px 4px; min-height: 40px; color: var(--action-text); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+  .gestion table { min-width: 0; }
+  .gestion table, .gestion tbody { display: block; }
+  .gestion thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+  .gestion tbody tr { display: grid; gap: 6px; padding: 14px 12px; border-top: 1px solid var(--border); }
+  .gestion tbody th, .gestion tbody td { padding: 0; border: 0; }
+  .gestion tbody th { padding-bottom: 4px; font-weight: 600; }
+  .gestion tbody td { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; text-align: end; overflow-wrap: anywhere; }
+  .gestion tbody td::before { content: attr(data-label); color: var(--text-muted); text-align: start; font-size: .8125rem; }
+}
