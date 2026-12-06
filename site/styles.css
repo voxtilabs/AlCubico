@@ -18,6 +18,8 @@
   --ok-bg: #e8f5ec;
   --focus: #0b57d0;
   --radius: 10px;
+  --display: Georgia, "Times New Roman", serif;
+  --mono: "Cascadia Code", Consolas, monospace;
 }
 
 * { box-sizing: border-box; }
@@ -28,9 +30,37 @@ body {
   margin: 0;
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background: linear-gradient(115deg, #e8f0ec 0%, transparent 34rem), var(--paper);
   line-height: 1.55;
 }
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--brand);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.intro { max-width: 790px; padding: 30px 0 24px; }
+.intro h1 {
+  max-width: 700px;
+  margin: 0;
+  font: 400 clamp(2.25rem, 7vw, 4.5rem)/0.98 var(--display);
+  letter-spacing: -0.045em;
+}
+.intro .lead { max-width: 620px; margin: 18px 0; font-size: clamp(1rem, 2.2vw, 1.2rem); }
+.intro-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--ink-soft); font-size: 0.78rem; }
+.intro-meta span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; border-radius: 50%; background: #4b8270; }
+.workflow { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; padding: 14px 18px; border-block: 1px solid var(--line); }
+.workflow div { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; }
+.workflow strong { font-size: 0.88rem; }
+.workflow small { grid-column: 2; color: var(--ink-soft); font-size: 0.74rem; }
+.step { grid-row: span 2; color: var(--brand); font: 700 0.78rem var(--mono); }
+.flow-line { flex: 1; max-width: 90px; height: 1px; background: #a9bbb5; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.section-heading .eyebrow { margin-bottom: 3px; }
+.section-mark { color: #71858a; font: 700 0.66rem var(--mono); letter-spacing: 0.08em; }
 
 /* ---- barra superior ---- */
 .topbar {
@@ -57,20 +87,20 @@ body {
 
 /* ---- layout ---- */
 .page {
-  max-width: 720px;
+  max-width: 920px;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 20px 24px 48px;
 }
 h1 { font-size: 1.5rem; margin: 0 0 6px; }
 .lead { margin: 0 0 18px; color: var(--ink-soft); }
 
 .card {
-  background: var(--card);
+  background: rgb(255 255 255 / 88%);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 18px 16px;
+  padding: 22px;
   margin: 0 0 18px;
-  box-shadow: 0 1px 2px rgb(16 34 43 / 6%);
+  box-shadow: 0 8px 22px rgb(16 34 43 / 5%);
 }
 .card h2 {
   margin: 0 0 12px;
@@ -273,5 +303,20 @@ button {
 @media (forced-colors: active) {
   .badge, .btn, .t-dot { border: 1px solid CanvasText; }
 }
+
+@media (max-width: 520px) {
+  .page { padding-inline: 14px; }
+  .intro { padding-top: 22px; }
+  .intro-meta { display: grid; gap: 5px; }
+  .workflow { gap: 7px; padding-inline: 2px; }
+  .workflow div { column-gap: 5px; }
+  .workflow small { font-size: 0.65rem; }
+  .flow-line { min-width: 8px; }
+  .card { padding: 17px 14px; }
+  .section-mark { font-size: 0.57rem; }
+}
+
+button:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
 
 /* prefers-reduced-motion y forced-colors respetados; touch targets >= 44px (btn). */

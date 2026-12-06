@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WaterX — Cuenta y reclamo (demo)</title>
-<meta name="description" content="Mockup demo de cuenta y reclamo de agua con WhatsApp y SIP sobre el mismo caso. Datos sintéticos.">
+<title>WaterX — Lecturas con evidencia</title>
+<meta name="description" content="Demo de WaterX: lecturas de agua verificables, cargos responsables y atención trazable con datos sintéticos.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,13 +21,24 @@
 </header>
 
 <main id="main" class="page">
-  <h1>Cuenta y reclamo</h1>
-  <p class="lead">La lectura de tu medidor, la evidencia y tu reclamo comparten
-    <strong>un mismo caso</strong>, venga por WhatsApp o por llamada.</p>
+  <section class="intro" aria-labelledby="page-title">
+    <p class="eyebrow">Lecturas de agua · evidencia verificable</p>
+    <h1 id="page-title">WaterX, del medidor a una atención clara.</h1>
+    <p class="lead">Cada lectura conserva su evidencia. Si algo no cuadra, el cargo se detiene y la conversación continúa en un solo caso.</p>
+    <div class="intro-meta"><span>Prototipo funcional</span><span>Datos 100% sintéticos</span><span>Sin llamadas ni mensajes reales</span></div>
+  </section>
+
+  <section class="workflow" aria-label="Flujo de WaterX">
+    <div><span class="step">01</span><strong>Capturar</strong><small>Lectura y evidencia</small></div>
+    <span class="flow-line" aria-hidden="true"></span>
+    <div><span class="step">02</span><strong>Validar</strong><small>Reglas de consumo</small></div>
+    <span class="flow-line" aria-hidden="true"></span>
+    <div><span class="step">03</span><strong>Resolver</strong><small>Atención trazable</small></div>
+  </section>
 
   <!-- ===== CUENTA ===== -->
   <section aria-labelledby="h-cuenta" class="card" data-account="WX-000002">
-    <h2 id="h-cuenta">Cuenta <output id="account-id">WX-000002</output></h2>
+    <div class="section-heading"><div><p class="eyebrow">Vista de servicio</p><h2 id="h-cuenta">Cuenta <output id="account-id">WX-000002</output></h2></div><span class="section-mark">01 / CUENTA</span></div>
     <dl class="kv">
       <div><dt>Titular</dt><dd>Nombre Sintético Dos</dd></div>
       <div><dt>Dirección</dt><dd>Calle Falsa 456</dd></div>
@@ -65,8 +76,8 @@
 
   <!-- ===== DEMO DE REGLAS (interactiva) ===== -->
   <section aria-labelledby="h-demo" class="card">
-    <h2 id="h-demo">Probar reglas de lectura</h2>
-    <p class="muted">Validación local (V1-V5): retroceso, cero y ilegible. Con datos sintéticos.</p>
+    <div class="section-heading"><div><p class="eyebrow">Laboratorio local</p><h2 id="h-demo">Validar una lectura</h2></div><span class="section-mark">02 / REGLAS</span></div>
+    <p class="muted">Prueba las reglas de avance, evidencia legible y saltos inusuales. Todo se ejecuta en tu navegador, con datos sintéticos.</p>
 
     <form id="demo-form" novalidate>
       <div class="field">
@@ -90,7 +101,7 @@
 
   <!-- ===== CASO / RECLAMO ===== -->
   <section aria-labelledby="h-caso" class="card" data-case="C-202612-000001">
-    <h2 id="h-caso">Reclamo <output id="case-id">C-202612-000001</output></h2>
+    <div class="section-heading"><div><p class="eyebrow">Atención omnicanal · demo</p><h2 id="h-caso">Caso <output id="case-id">C-202612-000001</output></h2></div><span class="section-mark">03 / ATENCIÓN</span></div>
     <dl class="kv">
       <div><dt>Asunto</dt><dd>Lectura ilegible</dd></div>
       <div><dt>Estado</dt><dd><span class="badge badge-open">Abierto</span></dd></div>
