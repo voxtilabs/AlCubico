@@ -3,7 +3,7 @@ location = /demo-alcubico/api/contacto/llamada {
     limit_req zone=alcubico_callback burst=2 nodelay;
     limit_req_status 429;
     proxy_connect_timeout 2s;
-    proxy_read_timeout 10s;
+    proxy_read_timeout 35s;
     proxy_set_header Host $host;
     proxy_pass http://127.0.0.1:3102/api/contacto/llamada;
 }
