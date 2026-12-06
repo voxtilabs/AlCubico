@@ -93,8 +93,9 @@ function waitReady(done) {
 
 function applyMigrations(done) {
   const schema = fs.readFileSync(path.join(root, 'db', 'schema.sql'), 'utf8');
+  const office = fs.readFileSync(path.join(root, 'db', 'client-office.sql'), 'utf8');
   const seed = fs.readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8');
-  psqlInContainer(schema + '\n', (err) => {
+  psqlInContainer(schema + '\n' + office + '\n', (err) => {
     if (err) return done(err);
     psqlInContainer(seed + '\n', (err2) => (err2 ? done(err2) : done(null)));
   });

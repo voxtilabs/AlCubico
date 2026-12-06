@@ -1,38 +1,36 @@
+import { GestionAdmin } from './GestionAdmin';
+import { OficinaCliente } from './OficinaCliente';
 import { EnviosCaso } from './EnviosCaso';
 import { Access, type Session } from './Access';
 import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Check, ClipboardList, Droplets, Gauge, History,
-  Image, MessageSquare, Moon, Search, Send, ShieldCheck, Sun, Waves, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Check, ClipboardList, Droplets,
+  Image, Moon, Search, Send, ShieldCheck, Sun, Waves, X,
 } from 'lucide-react';
 import './app.css';
 import './meson-polish.css';
 import {
   channelLabel, fechaCorta, formatM3, horaCorta, horaCortaDeTiempo,
-  loadCases, loadCliente, loadChannelMessages, loadVoxiaCalls, postMessage, postReply,
+  loadCases, loadChannelMessages, loadVoxiaCalls, postReply,
   postRereading, readingBadge, sortEvents, statusLabel,
-  type AccountPayload, type CaseItem, type ClaimEvent, type NewClaimEvent, type Reading, type SipTranscript,
+  type CaseItem, type ClaimEvent, type NewClaimEvent, type SipTranscript,
 } from './data';
 
 const clientPath = '#/cliente';
 const adminPath = '#/admin';
 
 function readRoute() {
-  return window.location.hash === adminPath ? adminPath : clientPath;
+  return [adminPath,'#/admin/lecturas','#/admin/cobranza'].includes(window.location.hash) ? window.location.hash : clientPath;
 }
 
 function App({ session }: { session: Session }) {
   const [route, setRoute] = useState(readRoute);
   const admin = session.role === 'admin';
   const [cases, setCases] = useState<CaseItem[] | null>(null);
-  const [casoCliente, setCasoCliente] = useState<CaseItem | null>(null);
-  const [account, setAccount] = useState<AccountPayload['account'] | null>(null);
-  const [lecturas, setLecturas] = useState<Reading[]>([]);
   const [adminDbDown, setAdminDbDown] = useState(false);
-  const [clientDbDown, setClientDbDown] = useState(false);
-  const readOnly = admin ? !cases?.length : !casoCliente;
+  const readOnly = !cases?.length;
   const [mode, setMode] = useState<'dia' | 'noche'>(() => {
     let saved: string | null = null;
     try { saved = localStorage.getItem('alcubico-mode'); } catch { /* Storage may be blocked. */ }
@@ -52,31 +50,23 @@ function App({ session }: { session: Session }) {
   }, []);
 
   useEffect(() => {
-    document.title = admin ? 'Bandeja · AlCubico' : 'Mi cuenta · AlCubico';
-  }, [admin]);
+    document.title = (admin ? (route.endsWith('/lecturas')?'Control de lecturas':route.endsWith('/cobranza')?'Cobranza':'Bandeja') : 'Mi cuenta')+' · AlCubico';
+  }, [admin,route]);
 
   useEffect(() => {
     let cancelled = false;
     // El cliente solo solicita su proyección; la bandeja pide todos los casos.
     // Sin ruta de muestra: si la API no responde, se muestra el error (sin
     // reemplazar los datos por registros locales ficticios).
-    if (admin) {
+    if (admin && !route.endsWith('/lecturas') && !route.endsWith('/cobranza')) {
       void loadCases().then((items) => {
         if (cancelled) return;
         setAdminDbDown(items === null);
         setCases(items);
       });
-    } else {
-      void loadCliente(session.accountId!).then((data) => {
-        if (cancelled) return;
-        setClientDbDown(data === null);
-        setAccount(data?.account ?? null);
-        setLecturas(data?.lecturas ?? []);
-        setCasoCliente(data?.caso ?? null);
-      });
     }
     return () => { cancelled = true; };
-  }, [admin, session.accountId]);
+  }, [admin, route, session.accountId]);
 
   // Escrituras persistidas en PostgreSQL (recarga → siguen ahí). Si el POST
   // falla, el evento NO se muestra: no hay estado ficticio de éxito.
@@ -84,9 +74,7 @@ function App({ session }: { session: Session }) {
 
   async function append(caseId: string, entry: NewClaimEvent): Promise<boolean> {
     if (readOnly) return false;
-    const persist = entry.channel === 'web' && entry.actor === 'customer' && entry.kind === 'message'
-      ? postMessage(caseId, entry.note)
-      : entry.channel === 'web' && entry.actor === 'agent' && entry.kind === 'message'
+    const persist = entry.channel === 'web' && entry.actor === 'agent' && entry.kind === 'message'
         ? postReply(caseId, entry.note)
         : entry.channel === 'internal' && entry.actor === 'agent' && entry.kind === 'note'
           ? postRereading(caseId)
@@ -108,19 +96,19 @@ function App({ session }: { session: Session }) {
       ? { ...item, events: [...item.events, out] }
       : item;
     setCases((current) => current && current.map(patched));
-    setCasoCliente((current) => current && patched(current));
     return true;
   }
 
   const shared = {
     mode, onMode: () => setMode(mode === 'dia' ? 'noche' : 'dia'), append,
     storeError, clearStoreError: () => setStoreError(null),
-    dbDown: admin ? adminDbDown : clientDbDown, readOnly,
+    dbDown: adminDbDown, readOnly,
   };
-  if (admin ? cases === null : !account) return <main className="login-shell"><p>{shared.dbDown ? 'No se pudieron cargar los datos.' : admin ? 'Cargando la bandeja…' : 'Cargando tu cuenta…'}</p></main>;
-  return admin
-    ? <AdminPortal key={route} {...shared} cases={cases!} />
-    : <ClientPortal account={account!} key={route} {...shared} lecturas={lecturas} caso={casoCliente} />;
+  if (!admin) return <OficinaCliente mode={mode} onMode={shared.onMode} />;
+  const area=route.endsWith('/lecturas')?'lecturas':route.endsWith('/cobranza')?'cobranza':'atencion';
+  return <><nav className="gestion-nav" aria-label="Administración de AlCubico">{([['atencion','Atención',adminPath],['lecturas','Lecturas','#/admin/lecturas'],['cobranza','Cobranza','#/admin/cobranza']] as const).map(([id,label,href])=><a key={id} href={href} aria-current={area===id?'page':undefined}>{label}</a>)}</nav>
+    {area!=='atencion'?<GestionAdmin key={area} area={area}/>:cases?<AdminPortal key={route} {...shared} cases={cases}/>:<main className="login-shell"><p>{adminDbDown?'No se pudo cargar la bandeja.':'Cargando la bandeja…'}</p></main>}</>;
+
 }
 
 type PortalProps = {
@@ -142,192 +130,6 @@ function SkipLink({ target }: { target: string }) {
 
 function EventTime({ at }: { at: string }) {
   return <time dateTime={at}>{fechaCorta(at)} · {horaCortaDeTiempo(at)}</time>;
-}
-
-/* ---------- Portal del cliente: solo su cuenta ---------- */
-
-type ClientTab = 'lecturas' | 'historial' | 'reclamo';
-
-function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError, clearStoreError, dbDown, readOnly, lecturas: lecturasProp }: PortalProps & { account: AccountPayload['account']; caso: CaseItem | null; lecturas: Reading[] }) {
-  const [tab, setTab] = useState<ClientTab>('lecturas');
-
-  const lecturas = [...lecturasProp].sort((a, b) => b.takenAt.localeCompare(a.takenAt));
-  const ultima = lecturas[0];
-  const anterior = lecturas[1];
-  const casoLecturas = readOnly ? null : miCaso;
-  const badge = readingBadge(casoLecturas?.readingState ?? (ultima?.legible ? 'validada' : 'revision'));
-  const consumo = ultima?.legible && anterior ? ultima.value - anterior.value : null;
-
-  return (
-    <div className="client-shell">
-      <SkipLink target="client-main" />
-      <header className="client-header">
-        <div className="client-brand"><span className="brand-mark"><Droplets size={17} strokeWidth={2} /></span><strong>AlCubico</strong><span className="brand-divider" aria-hidden="true">/</span><span className="client-context">Mi cuenta</span></div>
-        <div className="client-header-meta">
-          <span className="environment"><span className="environment-dot" />{dbDown ? 'Base demo no disponible' : 'Datos sintéticos'}</span>
-          <button className="icon-button" type="button" onClick={onMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={17} /> : <Sun size={17} />}</button>
-        </div>
-      </header>
-
-      <div className="client-account-band" data-account={account.accountId}>
-        <div className="client-account-id">
-          <span className="eyebrow">Cuenta de servicio</span>
-          <strong className="mono">{account.accountId}</strong>
-          <span className="client-account-detail">{account.address} · {account.tariff} · Medidor <span className="mono">{account.meter}</span></span>
-        </div>
-        <span className={`reading-state ${badge.role === 'warn' ? 'reading-review' : 'reading-valid'}`}>
-          <span className="state-symbol">{badge.role === 'warn' ? <AlertTriangle size={13} /> : <Check size={13} />}</span>{badge.label}
-        </span>
-      </div>
-
-      <nav className="client-tabs" aria-label="Secciones de mi cuenta">
-        <button type="button" className={tab === 'lecturas' ? 'client-tab client-tab-active' : 'client-tab'} aria-current={tab === 'lecturas' ? 'page' : undefined} onClick={() => setTab('lecturas')}><Gauge size={16} />Lecturas</button>
-        <button type="button" className={tab === 'historial' ? 'client-tab client-tab-active' : 'client-tab'} aria-current={tab === 'historial' ? 'page' : undefined} onClick={() => setTab('historial')}><History size={16} />Historial</button>
-        <button type="button" className={tab === 'reclamo' ? 'client-tab client-tab-active' : 'client-tab'} aria-current={tab === 'reclamo' ? 'page' : undefined} onClick={() => setTab('reclamo')}><MessageSquare size={16} />Mi reclamo</button>
-      </nav>
-
-      <main className="client-main" id="client-main" tabIndex={-1}>
-        {tab === 'lecturas' && !ultima ? <p>Aún no hay lecturas registradas.</p> : null}
-        {tab === 'lecturas' && ultima ? <ClientLecturas lecturas={lecturas} caso={casoLecturas} ultima={ultima} anterior={anterior} consumo={consumo} /> : null}
-        {tab === 'historial' ? <ClientHistorial lecturas={lecturas} /> : null}
-        {tab === 'reclamo' && !miCaso ? <p>No tienes reclamos registrados.</p> : null}
-        {tab === 'reclamo' && miCaso ? <ClientReclamo key={miCaso.caseId} caso={miCaso} append={append} readOnly={readOnly} /> : null}
-      </main>
-
-      <footer className="client-footer">
-        <span>{storeError ? `Aviso: ${storeError}` : 'Los mensajes se guardan en tu caso.'}</span>
-        {storeError ? <button type="button" className="text-action" onClick={clearStoreError}>Cerrar aviso</button> : null}
-      </footer>
-    </div>
-  );
-}
-
-function ClientLecturas({ lecturas, caso, ultima, anterior, consumo }: {
-  lecturas: Reading[]; caso: CaseItem | null; ultima: Reading; anterior: Reading | undefined; consumo: number | null;
-}) {
-  const bloqueo = caso?.billingBlocked ?? !ultima.legible;
-  return (
-    <div className="client-stack">
-      <section className="detail-section reading-card" data-reading={ultima.readingId} aria-labelledby="rc-title">
-        <div className="section-title"><div><p className="eyebrow">Último ciclo observado</p><h1 id="rc-title">Lecturas del medidor</h1></div></div>
-        <div className="reading-comparison">
-          <div><span>Anterior</span><strong className="mono">{anterior ? `${formatM3(anterior.value)} m³` : 'Sin lectura'}</strong><time>{anterior ? fechaCorta(anterior.takenAt) : ''}</time></div>
-          <ArrowRight className="reading-arrow" size={16} aria-hidden="true" />
-          <div><span>Actual</span><strong className="mono">{ultima.legible ? `${formatM3(ultima.value)} m³` : 'Sin lectura'}</strong><time>{ultima.legible ? fechaCorta(ultima.takenAt) : 'Evidencia ilegible'}</time></div>
-        </div>
-        <div className={bloqueo ? 'calculation blocked' : 'calculation'}>
-          <span>{bloqueo ? <X size={14} /> : <Waves size={14} />}{bloqueo ? 'Consumo del período' : 'Consumo calculado'}</span>
-          <strong>{bloqueo ? 'Pendiente de validación' : consumo !== null ? `${formatM3(consumo)} m³` : '—'}</strong>
-        </div>
-        <div className="evidence-line">
-          <span className="evidence-icon"><Image size={16} /></span>
-          <span><strong>{ultima.legible ? 'Foto asociada a la lectura' : 'Evidencia no legible'}</strong><small>La demo no incluye una foto descargable</small></span>
-        </div>
-        {bloqueo ? <div className="human-review-note"><ShieldCheck size={15} /><span>Tu lectura necesita revisión. AlCubico no estima el dígito ni cobra este período hasta validar la evidencia.</span></div> : null}
-      </section>
-
-      <section className="detail-section" aria-labelledby="hb-title">
-        <div className="section-title"><div><p className="eyebrow">Historial reciente</p><h2 id="hb-title">Últimas lecturas</h2></div></div>
-        <table className="client-table">
-          <caption className="sr-only">Lecturas de tu cuenta</caption>
-          <thead><tr><th scope="col">Período</th><th scope="col">Lectura</th><th scope="col">Evidencia</th><th scope="col">Estado</th></tr></thead>
-          <tbody>
-            {lecturas.map((r) => {
-              const b = r.legible ? readingBadge('validada') : readingBadge('revision');
-              return (
-                <tr key={r.readingId} data-reading={r.readingId}>
-                  <td><time dateTime={r.takenAt}>{fechaCorta(r.takenAt)}</time></td>
-                  <td className="mono">{r.legible ? `${formatM3(r.value)} m³` : 'Sin lectura'}</td>
-                  <td>{r.legible ? 'Legible' : 'Ilegible'}</td>
-                  <td><span className={`inline-state ${b.role === 'warn' ? 'state-warn' : 'state-good'}`}>{b.label}</span></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
-    </div>
-  );
-}
-
-function ClientHistorial({ lecturas }: { lecturas: Reading[] }) {
-  return (
-    <div className="client-stack">
-      <section className="detail-section" aria-labelledby="hist-title">
-        <div className="section-title"><div><p className="eyebrow">Registro de la cuenta</p><h1 id="hist-title">Historial de lecturas</h1></div></div>
-        <table className="client-table">
-          <caption className="sr-only">Historial de lecturas de tu cuenta</caption>
-          <thead><tr><th scope="col">Fecha</th><th scope="col">Lectura</th><th scope="col">Consumo</th><th scope="col">Evidencia</th></tr></thead>
-          <tbody>
-            {lecturas.map((r, i) => {
-              const prev = lecturas[i + 1];
-              const consumo = r.legible && prev && prev.legible ? r.value - prev.value : null;
-              return (
-                <tr key={r.readingId} data-reading={r.readingId}>
-                  <td><time dateTime={r.takenAt}>{fechaCorta(r.takenAt)}</time></td>
-                  <td className="mono">{r.legible ? `${formatM3(r.value)} m³` : 'Sin lectura'}</td>
-                  <td className="mono">{consumo !== null ? `${formatM3(consumo)} m³` : '—'}</td>
-                  <td>{r.legible ? 'Legible' : 'Ilegible'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
-      <section className="detail-section evidence-note">
-        <p className="eyebrow">Trazabilidad</p>
-        <p className="section-p">El historial distingue lecturas verificadas y capturas ilegibles. No se muestra un consumo calculado a partir de una captura ilegible.</p>
-      </section>
-    </div>
-  );
-}
-
-function ClientReclamo({ caso, append, readOnly }: { caso: CaseItem; append: PortalProps['append']; readOnly: boolean }) {
-  const [texto, setTexto] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const [pending, setPending] = useState(false);
-
-  async function enviar(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = texto.trim();
-    if (!text || readOnly || pending) return;
-    setPending(true);
-    setNotice('');
-    if (await append(caso.caseId, { channel: 'web', actor: 'customer', kind: 'message', note: text })) {
-      setTexto('');
-      setNotice('Mensaje guardado en el reclamo.');
-    } else {
-      setNotice('No se pudo guardar el mensaje.');
-    }
-    setPending(false);
-  }
-
-  return (
-    <div className="client-stack">
-      <section className="detail-section" aria-labelledby="claim-title">
-        <div className="section-title"><div><p className="eyebrow">Caso <span className="mono">{caso.caseId}</span></p><h1 id="claim-title">{caso.subject}</h1></div><span className={`state-pill ${caso.status === 'open' ? 'pill-warning' : 'pill-good'}`}>{statusLabel[caso.status]}</span></div>
-        {caso.billingBlocked ? <div className="conversation-context"><span className="context-icon"><AlertTriangle size={15} /></span><span><strong>Cargo detenido</strong><small>No se emite cobro de este período mientras la evidencia esté en revisión.</small></span></div> : null}
-        <ol className="claim-timeline" data-case={caso.caseId}>
-          {portalMessages(caso).map((e) => (
-            <li key={e.id} className={`claim-event claim-${e.actor}`}>
-              <div className="claim-meta"><strong>{e.actor === 'customer' ? 'Tú' : e.actor === 'agent' ? 'Atención' : 'Sistema'}</strong><span>{channelLabel[e.channel]}</span><EventTime at={e.at} /></div>
-              <p>{e.note}</p>
-            </li>
-          ))}
-        </ol>
-        {!readOnly ? <form className="claim-composer" onSubmit={enviar}>
-          <label className="sr-only" htmlFor="claim-input">Escribir un mensaje en el reclamo</label>
-          <textarea maxLength={1000} id="claim-input" readOnly={pending} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe el detalle de tu reclamo" rows={2} />
-          <div className="composer-footer">
-            <span className="composer-channel"><MessageSquare size={14} />Se agrega al historial del caso</span>
-            <button className="send-button" type="submit" disabled={!texto.trim() || pending}><Send size={15} /><span>Agregar al reclamo</span></button>
-          </div>
-        </form> : null}
-        <p role="status" className="form-status">{notice}</p>
-      </section>
-    </div>
-  );
 }
 
 /* ---------- Portal del administrador: bandeja Mesón de tres paneles ----------

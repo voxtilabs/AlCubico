@@ -30,7 +30,14 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
       }
       if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||typeof b.sourceChat!=='string'||!b.sourceChat||b.sourceChat.length>512||typeof b.sourceMessage!=='string'||!b.sourceMessage||b.sourceMessage.length>512||typeof b.text!=='string'||!b.text.trim()||b.text.length>16000||typeof b.at!=='string'||!Number.isFinite(Date.parse(b.at)))return answer(400,{error:'invalid_event'});
       const entry={sourceAccount:b.sourceAccount,sourceChat:b.sourceChat,sourceMessage:b.sourceMessage,at:b.at,text:b.text};
-      if(incoming){const result=await store.inbound(entry);return answer(200,result?{linked:true,history:result.history}:{linked:false});}
+      if(incoming){
+        const result=await store.inbound(entry);if(!result)return answer(200,{linked:false});
+        if(env.ALCUBICO_WHATSAPP_FACTS==='1'){
+          const facts=await store.customerFacts(entry);if(!facts)return answer(200,{linked:false});
+          return answer(200,{linked:true,history:result.history,facts});
+        }
+        return answer(200,{linked:true,history:result.history});
+      }
       await store.outbound(entry);return answer(200,{ok:true});
     }catch{return answer(503,{error:'omni_unavailable'});}
   };

@@ -100,6 +100,16 @@ FROM target AS t;`;
 
 const INBOUND = `${INSERT_WHATSAPP}\n${context(WHATSAPP_TARGET)}`;
 const OUTBOUND = `${INSERT_WHATSAPP}\nWITH ${INPUT} SELECT to_jsonb(EXISTS (${WHATSAPP_TARGET}));`;
+// Resolve the active binding again; account identifiers in user text never select data.
+const CUSTOMER_FACTS = `WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+SELECT json_build_object('caso', json_build_object('folio',c.case_id,'estado',c.status,'cargo_bloqueado',c.billing_blocked),
+ 'documentos_ultimos_6',coalesce((SELECT json_agg(x ORDER BY x.periodo DESC,x.folio) FROM (
+   SELECT b.folio,to_char(b.period,'YYYY-MM') periodo,b.due_date vencimiento,b.service_amount_clp servicio_clp,b.total_clp total_clp,b.payment_status pago
+   FROM public.client_bills b WHERE b.account_id=t.account_id ORDER BY b.period DESC,b.folio LIMIT 6)x),'[]'),
+ 'lecturas_ultimas_3',coalesce((SELECT json_agg(x ORDER BY x.fecha DESC) FROM (
+   SELECT r.taken_at fecha,r.legible,CASE WHEN r.legible THEN r.value END m3 FROM public.readings r WHERE r.account_id=t.account_id
+   ORDER BY r.taken_at DESC,r.reading_id DESC LIMIT 3)x),'[]')) FROM target t
+ JOIN public.cases c ON (c.case_id,c.account_id)=(t.case_id,t.account_id);`;
 const VOICE_CONTEXT = context(VOICE_TARGET);
 
 // query must send SQL to psql -AtX via stdin, and reject on a failed process
@@ -127,6 +137,7 @@ function crearStore({ query } = {}) {
 
   return {
     inbound: (event) => save(event, 'customer', INBOUND),
+    customerFacts: (event) => run({sourceAccount:event.sourceAccount,sourceChat:event.sourceChat,sourceMessage:event.sourceMessage}, CUSTOMER_FACTS),
     outbound: (event) => save(event, 'agent', OUTBOUND),
     async voiceContext(call) {
       const { tenant, agent, callId } = call ?? {};

@@ -10,7 +10,7 @@ function iniciarConsumo({ cola, config, preparar, chat, chatAudio, send, omni, r
       if (!first || batch.events.some(e => e.accountId !== config.accountId || e.conversationId !== config.conversationId)) {
         await cola.fail(batch); return;
       }
-      const parts = []; let history = []; let linked = false;
+      const parts = []; let history = []; let linked = false; let facts;
       for (const e of batch.events) {
         if (!(await cola.renew(batch))) return;
         const before=parts.length;
@@ -22,14 +22,14 @@ function iniciarConsumo({ cola, config, preparar, chat, chatAudio, send, omni, r
         if(omni){
           const fragment=parts.slice(before).filter(Boolean).join('\n').slice(0,16000);
           if(fragment){const ctx=await omni.inbound({sourceAccount:e.accountId,sourceChat:e.conversationId,sourceMessage:e.platformMessageId || e.messageKey,at:e.sentAt,text:fragment});
-            linked=ctx.linked; history=ctx.linked && Array.isArray(ctx.history)?ctx.history:[];}
+            linked=ctx.linked; facts=linked?ctx.facts:undefined; history=ctx.linked && Array.isArray(ctx.history)?ctx.history:[];}
         }
       }
       if (!(await cola.renew(batch))) return;
       const message = parts.filter(Boolean).join('\n\n').slice(0,16000);
       let reply;
       const contieneAudio = batch.events.some(e => e.attachments.some(a => a.type === 'audio' || /^audio\//i.test(a.mimeType || '')));
-      try { reply=await (contieneAudio ? chatAudio : chat)(message, linked ? history : undefined); }
+      try { reply=await (contieneAudio ? chatAudio : chat)(message, linked ? history : undefined, facts); }
       catch { if (batch.attempt < 3) await cola.retry(batch,{delayMs:2000}); else await cola.fail(batch); report('model_failed'); return; }
       if (!(await cola.renew(batch))) return;
       const messageKey=createHash('sha256').update(`wa-batch:${batch.id}`).digest('hex');

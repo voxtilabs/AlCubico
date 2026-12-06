@@ -319,6 +319,16 @@ const templateRoutes = process.env.ALCUBICO_TEMPLATES_ENABLED === '1' ? require(
   query: (sql: string) => new Promise<string>((resolve,reject)=>queryStdin(sql,(err,out)=>err?reject(err):resolve(out))),
   readBody: (req: IncomingMessage) => new Promise<unknown>((resolve,reject)=>readBody(req,(err,data)=>err?reject(err):resolve(data))),
 }) : null;
+const emailTracking = require('./integrations/resend/routes.cjs').makeResendRoutes({
+  env: process.env, send: sendJson,
+  query: (sql: string) => new Promise<string>((resolve,reject)=>queryStdin(sql,(err,out)=>err?reject(err):resolve(out))),
+  readBody: (req: IncomingMessage) => new Promise<unknown>((resolve,reject)=>readBody(req,(err,data)=>err?reject(err):resolve(data))),
+});
+const office = (require('./client-office.mts').makeOffice as typeof import('./client-office.mts').makeOffice)({
+  send: sendJson, query: (sql: string) => new Promise<string>((resolve,reject)=>query(sql,(err,out)=>err?reject(err):resolve(out))),
+});
+const gestion = (require('./admin-gestion.mts').makeGestion as typeof import('./admin-gestion.mts').makeGestion)(
+  (sql: string) => new Promise<string>((resolve,reject)=>query(sql,(err,out)=>err?reject(err):resolve(out))),sendJson);
 const server = http.createServer(async (req, res) => {
   let pathname;
   try {
@@ -332,6 +342,9 @@ const server = http.createServer(async (req, res) => {
     return query('SELECT 1', (err, _out) => (err ? sendError(res, err) : sendJson(res, 200, { ok: true, db: 'up' })));
   }
 
+  if (pathname === '/api/email/resend/webhook' || pathname === '/api/email/accepted') {
+    await emailTracking(req,res,pathname); return;
+  }
   if (pathname === '/api/templates/zernio/webhook' || pathname === '/api/templates/attempts') {
     if (templateRoutes && await templateRoutes(req,res,pathname)) return;
     return sendJson(res,404,{error:'not_found'});
@@ -348,6 +361,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, err.statusCode || 503, { error: err.statusCode ? err.message : 'Servicio de acceso no disponible' });
   }
   if (!principal) return;
+  if (pathname === '/api/client-office' || pathname.startsWith('/api/client-office/')) return office(req,res,pathname,principal);
+  if (/^\/api\/cases\/C-[0-9]{6}-[0-9]{6}\/email-deliveries$/.test(pathname)) {
+    await emailTracking(req,res,pathname,principal); return;
+  }
+  const gestionPath=/^\/api\/admin\/gestion\/(lecturas|cobranza)$/.exec(pathname);
+  if(gestionPath) return gestion(req,res,gestionPath[1],principal.role);
   const forbidden = () => sendJson(res, 403, { error: 'Acceso no permitido' });
   if (/^\/api\/cases\/C-[0-9]{6}-[0-9]{6}\/template-deliveries$/.test(pathname) && req.method === 'GET') {
     if (principal.role !== 'admin') return forbidden();

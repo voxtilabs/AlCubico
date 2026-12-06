@@ -1,0 +1,253 @@
+{
+  "synthetic": true,
+  "account": {
+    "accountId": "WX-854859",
+    "name": "Comunidad Patio de las Totoras",
+    "address": "Pasaje del Caudal 580",
+    "comuna": "Ñuñoa",
+    "meter": "AL3-901372",
+    "tariff": "Servicio colectivo"
+  },
+  "bills": [
+    {
+      "id": "b5d64376-2c35-524e-9002-1d1cc626b75a",
+      "kind": "factura",
+      "folio": "AL3-06-854859",
+      "period": "2026-06",
+      "dueDate": "2026-07-20",
+      "issue": "2026-07-01",
+      "start": "2026-05-31",
+      "end": "2026-06-30",
+      "previous": 537,
+      "current": 549,
+      "volume": 12,
+      "lines": [
+        [
+          "Cargo fijo mensual",
+          1,
+          1260
+        ],
+        [
+          "Agua potable",
+          12,
+          617
+        ],
+        [
+          "Recolección de aguas servidas",
+          12,
+          458
+        ],
+        [
+          "Tratamiento de aguas servidas",
+          12,
+          312
+        ]
+      ],
+      "serviceAmountClp": 17904,
+      "totalClp": 17904,
+      "paymentStatus": "paid",
+      "paidAt": "2026-07-07",
+      "pdf": "2026-06.pdf"
+    },
+    {
+      "id": "a25df261-581a-5bc5-8a04-e43dae643d81",
+      "kind": "factura",
+      "folio": "AL3-07-854859",
+      "period": "2026-07",
+      "dueDate": "2026-08-20",
+      "issue": "2026-08-01",
+      "start": "2026-06-30",
+      "end": "2026-07-31",
+      "previous": 549,
+      "current": 568,
+      "volume": 19,
+      "lines": [
+        [
+          "Cargo fijo mensual",
+          1,
+          1260
+        ],
+        [
+          "Agua potable",
+          19,
+          617
+        ],
+        [
+          "Recolección de aguas servidas",
+          19,
+          458
+        ],
+        [
+          "Tratamiento de aguas servidas",
+          19,
+          312
+        ]
+      ],
+      "serviceAmountClp": 27613,
+      "totalClp": 27613,
+      "paymentStatus": "paid",
+      "paidAt": "2026-08-07",
+      "pdf": "2026-07.pdf"
+    },
+    {
+      "id": "ee166986-97ea-5b87-8d7d-79fcd0f38cab",
+      "kind": "factura",
+      "folio": "AL3-08-854859",
+      "period": "2026-08",
+      "dueDate": "2026-09-20",
+      "issue": "2026-09-01",
+      "start": "2026-07-31",
+      "end": "2026-08-31",
+      "previous": 568,
+      "current": 580,
+      "volume": 12,
+      "lines": [
+        [
+          "Cargo fijo mensual",
+          1,
+          1260
+        ],
+        [
+          "Agua potable",
+          12,
+          617
+        ],
+        [
+          "Recolección de aguas servidas",
+          12,
+          458
+        ],
+        [
+          "Tratamiento de aguas servidas",
+          12,
+          312
+        ]
+      ],
+      "serviceAmountClp": 17904,
+      "totalClp": 17904,
+      "paymentStatus": "paid",
+      "paidAt": "2026-09-07",
+      "pdf": "2026-08.pdf"
+    },
+    {
+      "id": "628d90a2-470b-5380-83d2-85cf9683b250",
+      "kind": "factura",
+      "folio": "AL3-09-854859",
+      "period": "2026-09",
+      "dueDate": "2026-10-20",
+      "issue": "2026-10-01",
+      "start": "2026-08-31",
+      "end": "2026-09-30",
+      "previous": 580,
+      "current": 598,
+      "volume": 18,
+      "lines": [
+        [
+          "Cargo fijo mensual",
+          1,
+          1260
+        ],
+        [
+          "Agua potable",
+          18,
+          617
+        ],
+        [
+          "Recolección de aguas servidas",
+          18,
+          458
+        ],
+        [
+          "Tratamiento de aguas servidas",
+          18,
+          312
+        ]
+      ],
+      "serviceAmountClp": 26226,
+      "totalClp": 26226,
+      "paymentStatus": "paid",
+      "paidAt": "2026-10-07",
+      "pdf": "2026-09.pdf"
+    },
+    {
+      "id": "562c1da3-e682-5bf5-aaeb-05af7d6b9aa3",
+      "kind": "factura",
+      "folio": "AL3-10-854859",
+      "period": "2026-10",
+      "dueDate": "2026-11-20",
+      "issue": "2026-11-01",
+      "start": "2026-09-30",
+      "end": "2026-10-31",
+      "previous": 598,
+      "current": 608,
+      "volume": 10,
+      "lines": [
+        [
+          "Cargo fijo mensual",
+          1,
+          1260
+        ],
+        [
+          "Agua potable",
+          10,
+          617
+        ],
+        [
+          "Recolección de aguas servidas",
+          10,
+          458
+        ],
+        [
+          "Tratamiento de aguas servidas",
+          10,
+          312
+        ]
+      ],
+      "serviceAmountClp": 15130,
+      "totalClp": 15130,
+      "paymentStatus": "paid",
+      "paidAt": "2026-11-07",
+      "pdf": "2026-10.pdf"
+    },
+    {
+      "id": "8aa6e62d-6989-5ee8-9473-f83774ed17f0",
+      "kind": "factura",
+      "folio": "AL3-11-854859",
+      "period": "2026-11",
+      "dueDate": "2026-12-20",
+      "issue": "2026-12-01",
+      "start": "2026-10-31",
+      "end": "2026-11-30",
+      "previous": 608,
+      "current": 626,
+      "volume": 18,
+      "lines": [
+        [
+          "Cargo fijo mensual",
+          1,
+          1260
+        ],
+        [
+          "Agua potable",
+          18,
+          617
+        ],
+        [
+          "Recolección de aguas servidas",
+          18,
+          458
+        ],
+        [
+          "Tratamiento de aguas servidas",
+          18,
+          312
+        ]
+      ],
+      "serviceAmountClp": 26226,
+      "totalClp": 26226,
+      "paymentStatus": "unpaid",
+      "paidAt": null,
+      "pdf": "2026-11.pdf"
+    }
+  ]
+}
