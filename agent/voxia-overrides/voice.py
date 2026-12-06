@@ -1888,7 +1888,7 @@ class Conversation:
                     pre_independent.append(independent_background)
                     onsets.append(acoustic_speech and self.audio_input.probability>=.15 and rms>40)
                     just_started=False
-                    confirmation_frames=3 if reply_window else 5 if self.speaking or self.working or not self.queue.empty() else 3
+                    confirmation_frames=3 if reply_window else 14 if self.speaking or self.working or not self.queue.empty() else 4
                     question_onset=False
                     bridged_confirmation=False
                     if s.IMPROVEMENT:

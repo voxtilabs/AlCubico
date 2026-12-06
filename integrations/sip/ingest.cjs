@@ -63,10 +63,12 @@ function readVoxiaCall({ sqlitePath, tenant, agent, trunk, callId }) {
       LIMIT 2
     `).all(callId, tenant);
     const call = calls[0];
-    const prefix = `PJSIP/${trunk}-`;
-    const channel = call?.channel;
-    const suffix = typeof channel === 'string' && channel.startsWith(prefix) ? channel.slice(prefix.length) : '';
-    if (calls.length !== 1 || call.agent !== agent || !suffix || /[^0-9a-f]/iu.test(suffix)) {
+    // Entrantes: PJSIP/<troncal>-<id>. Salientes pedidas a la API: PJSIP/<destino>@<troncal>-<id>.
+    const point = trunk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const scoped = typeof call?.channel === 'string'
+      ? new RegExp(`^PJSIP/(?:\\+?[1-9][0-9]{7,14}@)?${point}-[0-9a-f]+$`, 'iu').exec(call.channel)
+      : null;
+    if (calls.length !== 1 || call.agent !== agent || !scoped) {
       throw new IngestError('SOURCE_SCOPE');
     }
     if (call.status !== 'completed') throw new IngestError('INCOMPLETE');

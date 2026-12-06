@@ -9,7 +9,7 @@ import msgpack
 from .provider_routing import ProviderError
 
 DEFAULT_VOICE_ID = os.getenv('ELEVENLABS_VOICE_ID', 'SPPCg7z5uiSdY6Iwyb6p')
-DEFAULT_MODEL_ID = os.getenv('ELEVENLABS_MODEL_ID', 'eleven_flash_v2_5')
+DEFAULT_MODEL_ID = os.getenv('ELEVENLABS_MODEL_ID', 'eleven_turbo_v2_5')
 
 
 def elevenlabs_config(agent, route):
@@ -17,7 +17,7 @@ def elevenlabs_config(agent, route):
         'voice_id': (route.voice_id if route and route.voice_id else '') or DEFAULT_VOICE_ID,
         'model_id': (route.model if route and route.model else '') or DEFAULT_MODEL_ID,
         'output_format': 'pcm_8000',
-        'speed': max(0.7, min(1.2, 1.2)),
+        'speed': 1.2,
     }
 
 
