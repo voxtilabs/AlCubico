@@ -82,16 +82,20 @@ class LecturaSegmentadaTest(unittest.TestCase):
 
     def test_recupera_fila_desplazada_comparando_marcas_fuera_del_contador(self):
         with Image.open(Path(__file__).with_name('marcas_esfera_al3.png')) as anchors:
-            photo = Image.new('RGB', (1600, 1200), (70, 70, 70))
-            row = 0
-            for x, y, width, height in MARCAS_ESFERA:
-                mark = anchors.crop((0, row, width, row + height)).resize((2 * width, 2 * height))
-                photo.paste(mark, (2 * x + 118, 2 * y - 28))
-                row += height
-        photo.paste((255, 0, 120), (368, 192, 388, 212))
-        aligned = reencuadrar_esfera(photo)
-        self.assertIsNotNone(aligned)
-        self.assertEqual(aligned.getpixel((260, 230)), (255, 0, 120))
+            for movement, crop in ((118, (22, 9)), (210, (32, 15))):
+                with self.subTest(movement=movement):
+                    photo = Image.new('RGB', (1600, 1200), (70, 70, 70))
+                    row = 0
+                    for x, y, width, height in MARCAS_ESFERA:
+                        mark = anchors.crop((0, row, width, row + height)).resize((2 * width, 2 * height))
+                        photo.paste(mark, (2 * x + movement, 2 * y - 28))
+                        row += height
+                    photo.paste((255, 0, 120), (250 + movement, 192, 270 + movement, 212))
+                    aligned = reencuadrar_esfera(photo)
+                    self.assertIsNotNone(aligned)
+                    image, offset = aligned
+                    self.assertEqual(image.getpixel((260, 230)), (255, 0, 120))
+                    self.assertEqual(offset, crop)
 
     def test_rechaza_reencuadre_sin_marcas_fijas(self):
         self.assertIsNone(reencuadrar_esfera(Image.new('RGB', (1600, 1200), 'black')))

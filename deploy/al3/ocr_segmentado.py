@@ -16,6 +16,7 @@ ANCLAS = ((390, 452, 136, 100), (1080, 477, 180, 135), (1260, 427, 170, 108))
 RADIO_BUSQUEDA = 30
 MARCAS_ESFERA = ((207, 254, 208, 190), (570, 348, 119, 142), (260, 478, 155, 73), (49, 344, 63, 122))
 RADIO_ESFERA = 93
+MARCAS_INTERIORES = ((36, 28, 138, 128), (10, 10, 79, 95), (15, 7, 118, 59), (0, 0, 63, 122))
 
 
 def alinear_ruedas(image):
@@ -90,21 +91,19 @@ def aislar_tinta(wide, index, mode, offset):
     return Image.fromarray(255 - ink)
 
 
-def reencuadrar_esfera(image):
-    """Restore the pilot pose using fixed dial features below the number wheels."""
-    rgb = np.asarray(image)
-    gray = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (800, 600), interpolation=cv2.INTER_AREA)
-    gray = cv2.GaussianBlur(gray, (7, 7), 1.5)
-    with Image.open(Path(__file__).with_name('marcas_esfera_al3.png')) as reference:
-        atlas = np.asarray(reference)
+def transformar_esfera(gray, atlas, *, amplio):
     expected, found = [], []
     row = 0
-    margin = RADIO_ESFERA
-    for x, y, width, height in MARCAS_ESFERA:
+    margin_x, margin_y = (148, 55) if amplio else (RADIO_ESFERA, RADIO_ESFERA)
+    for index, (x, y, width, height) in enumerate(MARCAS_ESFERA):
         tile = atlas[row:row + height, :width]
         row += height
-        left, top = max(0, x - margin), max(0, y - margin)
-        search = gray[top:y + height + margin, left:x + width + margin]
+        if amplio:
+            inner_x, inner_y, width, height = MARCAS_INTERIORES[index]
+            tile = tile[inner_y:inner_y + height, inner_x:inner_x + width]
+            x, y = x + inner_x, y + inner_y
+        left, top = max(0, x - margin_x), max(0, y - margin_y)
+        search = gray[top:y + height + margin_y, left:x + width + margin_x]
         _, score, _, (dx, dy) = cv2.minMaxLoc(cv2.matchTemplate(search, tile, cv2.TM_CCOEFF_NORMED))
         if score >= .90:
             expected.append((2 * x + width, 2 * y + height))
@@ -112,20 +111,37 @@ def reencuadrar_esfera(image):
     if len(expected) < 3:
         return None
     matrix, inliers = cv2.estimateAffinePartial2D(np.float32(expected), np.float32(found),
-                                                  method=cv2.RANSAC, ransacReprojThreshold=5)
+                                                  method=cv2.RANSAC, ransacReprojThreshold=14 if amplio else 5)
     if matrix is None or np.count_nonzero(inliers) < 3:
         return None
     scale = np.hypot(matrix[0, 0], matrix[0, 1])
-    if not .96 <= scale <= 1.04 or abs(matrix[0, 1]) > .035:
+    if not .96 <= scale <= 1.04 or abs(matrix[0, 1]) > (.08 if amplio else .035):
+        return None
+    return matrix
+
+
+def reencuadrar_esfera(image):
+    """Restore the pilot pose using fixed dial features below the number wheels."""
+    rgb = np.asarray(image)
+    gray = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (800, 600), interpolation=cv2.INTER_AREA)
+    gray = cv2.GaussianBlur(gray, (7, 7), 1.5)
+    with Image.open(Path(__file__).with_name('marcas_esfera_al3.png')) as reference:
+        atlas = np.asarray(reference)
+    matrix = transformar_esfera(gray, atlas, amplio=False)
+    offset = 22, 9
+    if matrix is None:
+        matrix = transformar_esfera(gray, atlas, amplio=True)
+        offset = 32, 15
+    if matrix is None:
         return None
     # Only use a corrected crop if its six glyphs lie inside the original image.
-    panel = np.float32([(28, 150), (1255, 218), (1255, 474), (28, 388)])
+    panel = np.float32([(28, 150), (1290, 218), (1290, 500), (28, 388)])
     corners = cv2.transform(panel[None, :, :], matrix)[0]
     if np.any(corners < 0) or np.any(corners >= image.size):
         return None
     aligned = cv2.warpAffine(rgb, matrix, image.size, flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
                              borderMode=cv2.BORDER_REPLICATE)
-    return Image.fromarray(aligned)
+    return Image.fromarray(aligned), offset
 
 
 def documento_medidor_segmentado(jpeg):
@@ -137,16 +153,16 @@ def documento_medidor_segmentado(jpeg):
         upright = ImageOps.exif_transpose(image).convert('RGB').transpose(Image.Transpose.ROTATE_180)
     offset = alinear_ruedas(upright)
     if offset is None:
-        upright = reencuadrar_esfera(upright)
-        if upright is None:
+        aligned = reencuadrar_esfera(upright)
+        if aligned is None:
             return baseline, []
+        upright, offset = aligned
         with BytesIO() as buffer:
             upright.transpose(Image.Transpose.ROTATE_180).save(buffer, 'JPEG', quality=96)
             aligned_jpeg = buffer.getvalue()
         baseline, _ = documento_medidor(aligned_jpeg)
         with Image.open(BytesIO(aligned_jpeg)) as image:
             upright = image.convert('RGB').transpose(Image.Transpose.ROTATE_180)
-        offset = 22, 9
     with Image.open(BytesIO(baseline)) as image:
         context = image.convert('RGB')
     wide = rectificar(upright, WIDE)
