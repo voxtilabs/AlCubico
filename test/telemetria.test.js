@@ -108,6 +108,7 @@ test('el portal solo entrega el historial al cliente con una sesión de la cuent
   const publicData = await fetch(base + '/api/ingesta?accountId=000001').then(response => response.json());
   assert.equal(publicData.telemetria.historial, undefined);
   assert.equal(publicData.telemetria.fotos, undefined);
+  assert.equal(publicData.telemetria.fotosValidadas, undefined);
   assert.equal(publicData.telemetria.numeroCliente, undefined);
   const evidence = path + '/foto/' + id + '.jpg';
   assert.equal((await fetch(evidence)).status, 401);
@@ -128,9 +129,34 @@ test('proyecta el cierre con cobertura suficiente e identifica tres días de aum
   const resultado = evaluarConsumo('Santiago', diarias, capturas, ahora);
   assert.equal(resultado.patronConsumo, 'anormal_sostenido');
   assert.deepEqual(resultado.cierreMes, {
-    mes: '2026-12', consumoObservadoLitros: 1600, consumoProyectadoLitros: 4960, montoReferencialClp: 8078, diasBase: 10,
+    mes: '2026-12', consumoObservadoLitros: 1600, montoObservadoClp: 3265,
+    consumoProyectadoLitros: 4960, montoReferencialClp: 8078, diasBase: 10,
   });
   assert.equal(evaluarConsumo('Santiago', diarias, [], ahora).cierreMes.montoReferencialClp, null);
+});
+
+test('el monto con consumo medido cero conserva el cargo fijo y la falta de datos conserva el costo desconocido', () => {
+  const ahora = new Date('2026-12-06T14:00:00Z');
+  const medido = evaluarConsumo('Santiago', [
+    { day: '2026-12-06', coverage: true, consumption_liters: 0 },
+  ], [], ahora);
+  assert.equal(medido.cierreMes.montoObservadoClp, 973);
+  assert.equal(medido.cierreMes.montoReferencialClp, null);
+  assert.equal(evaluarConsumo('Santiago', [], [], ahora).cierreMes.montoObservadoClp, null);
+});
+
+test('la galería validada conserva fotos anteriores a las últimas capturas en revisión', () => {
+  const id = 'a'.repeat(32);
+  const pendientes = Array.from({ length: 6 }, (_, i) => ({
+    time: '2026-12-06T08:05:00Z', status: 'NEEDS_REVIEW', capture_id: String(i).repeat(32), jpeg_bytes: 100,
+  }));
+  const resumen = normalizarResumen({
+    resumen: [{ ...enRevision[0], valid_captures: 1, last_reading_liters: 80 }],
+    capturas: [...pendientes,
+      { status: 'READING', quality: 'ok', time: '2026-12-06T07:32:04Z', capture_id: id, jpeg_bytes: 100 }],
+  });
+  assert.equal(resumen.fotos.length, 6);
+  assert.deepEqual(resumen.fotosValidadas, [{ id, fecha: '2026-12-06T07:32:04Z', estado: 'validada' }]);
 });
 
 test('los JPEG salen por el lector de evidencia de AWS y las métricas conservan su origen', async () => {

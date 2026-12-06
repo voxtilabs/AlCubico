@@ -34,6 +34,7 @@ export type ResumenTelemetria = {
   ultimaLectura: { fecha: string; confianza: number | null } | null;
   ultimaCaptura: { fecha: string; estado: 'validada' | 'revision' } | null;
   fotos: Array<{ id: string; fecha: string; estado: 'validada' | 'revision' }>;
+  fotosValidadas: Array<{ id: string; fecha: string; estado: 'validada' | 'revision' }>;
   historial: Array<{ fecha: string; litros: number | null; validas: number; revision: number }>;
 } & ReturnType<typeof evaluarConsumo>;
 
@@ -78,13 +79,16 @@ function ultimasCapturas(value: unknown) {
   let ultimaLectura: ResumenTelemetria['ultimaLectura'] = null;
   let ultimaCaptura: ResumenTelemetria['ultimaCaptura'] = null;
   const fotos: ResumenTelemetria['fotos'] = [];
+  const fotosValidadas: ResumenTelemetria['fotosValidadas'] = [];
   for (const raw of Array.isArray(value) ? value : []) {
     const row = object(raw);
     if (!row || typeof row.time !== 'string' || !Number.isFinite(Date.parse(row.time))) continue;
     const validada = row.status === 'READING' && calidadesLecturaValida.includes(String(row.quality));
-    if (fotos.length < 6 && typeof row.capture_id === 'string' && /^[a-f0-9]{32}$/.test(row.capture_id)
+    if (typeof row.capture_id === 'string' && /^[a-f0-9]{32}$/.test(row.capture_id)
         && typeof row.jpeg_bytes === 'number' && row.jpeg_bytes > 0) {
-      fotos.push({ id: row.capture_id, fecha: row.time, estado: validada ? 'validada' : 'revision' });
+      const foto = { id: row.capture_id, fecha: row.time, estado: validada ? 'validada' as const : 'revision' as const };
+      if (fotos.length < 6) fotos.push(foto);
+      if (validada && fotosValidadas.length < 6) fotosValidadas.push(foto);
     }
     if (!ultimaCaptura || Date.parse(row.time) > Date.parse(ultimaCaptura.fecha)) {
       ultimaCaptura = { fecha: row.time, estado: validada ? 'validada' : 'revision' };
@@ -95,7 +99,7 @@ function ultimasCapturas(value: unknown) {
       ultimaLectura = { fecha: row.time, confianza };
     }
   }
-  return { ultimaLectura, ultimaCaptura, fotos };
+  return { ultimaLectura, ultimaCaptura, fotos, fotosValidadas };
 }
 
 export function normalizarResumen(rows: unknown): ResumenTelemetria {

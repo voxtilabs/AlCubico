@@ -7,6 +7,13 @@ type Tarifa = {
   agua_no_punta_clp_m3: string; agua_punta_clp_m3: string; alcantarillado_clp_m3: string;
   sobreconsumo_clp_m3: string;
 };
+type TarifaAplicada = {
+  cargoFijoClp: number;
+  aguaClpM3: number;
+  alcantarilladoClpM3: number;
+  sobreconsumoClpM3: number | null;
+  umbralSobreconsumoReferenciaM3: number | null;
+};
 const tarifas: Tarifa[] = JSON.parse(readFileSync(
   process.env.AL3_TARIFAS_ARCHIVO ?? resolve('docs/grafana/tarifas.json'), 'utf8'));
 const fechaChile = new Intl.DateTimeFormat('sv-SE', {
@@ -26,6 +33,15 @@ function enteroDia(value: string): number {
 
 function sumar(consumos: number[]): number {
   return consumos.reduce((total, litros) => total + litros, 0);
+}
+
+function montoConTarifa(litros: number | null, tarifa: TarifaAplicada | null): number | null {
+  if (litros === null || tarifa === null) return null;
+  const volumen = litros / 1000;
+  const excedente = tarifa.umbralSobreconsumoReferenciaM3 === null
+    ? 0 : Math.max(0, volumen - tarifa.umbralSobreconsumoReferenciaM3);
+  const agua = (volumen - excedente) * tarifa.aguaClpM3 + excedente * (tarifa.sobreconsumoClpM3 ?? tarifa.aguaClpM3);
+  return Math.round(tarifa.cargoFijoClp + agua + volumen * tarifa.alcantarilladoClpM3);
 }
 
 export function evaluarConsumo(comuna: string, diarias: unknown, capturas: unknown, ahora = new Date()) {
@@ -84,22 +100,18 @@ export function evaluarConsumo(comuna: string, diarias: unknown, capturas: unkno
   }
 
   const litrosMes = [...observados].filter(([dia]) => dia.startsWith(mes)).map(([, litros]) => litros);
+  const observadoMes = litrosMes.length ? sumar(litrosMes) : null;
   const basePronostico = completos.filter(([dia]) => dia.startsWith(mes)).map(([, litros]) => litros);
   const suficientes = basePronostico.length >= 7 && basePronostico.length >= Math.ceil(diasTranscurridos * .7);
-  const proyectado = suficientes ? Math.max(sumar(litrosMes), sumar(basePronostico) / basePronostico.length * diasDelMes) : null;
-  let montoReferencialClp: number | null = null;
-  if (proyectado !== null && tarifa) {
-    const volumen = proyectado / 1000;
-    const extra = tarifa.sobreconsumoClpM3 === null ? 0 : Math.max(0, volumen - 30) * (tarifa.sobreconsumoClpM3 - tarifa.aguaClpM3);
-    montoReferencialClp = Math.round(tarifa.cargoFijoClp + volumen * (tarifa.aguaClpM3 + tarifa.alcantarilladoClpM3) + extra);
-  }
+  const proyectado = suficientes ? Math.max(observadoMes ?? 0, sumar(basePronostico) / basePronostico.length * diasDelMes) : null;
   return {
     tarifa,
     patronConsumo: patron,
     cierreMes: {
-      mes, consumoObservadoLitros: litrosMes.length ? sumar(litrosMes) : null,
+      mes, consumoObservadoLitros: observadoMes,
+      montoObservadoClp: montoConTarifa(observadoMes, tarifa),
       consumoProyectadoLitros: proyectado === null ? null : Math.round(proyectado),
-      montoReferencialClp, diasBase: basePronostico.length,
+      montoReferencialClp: montoConTarifa(proyectado, tarifa), diasBase: basePronostico.length,
     },
   };
 }

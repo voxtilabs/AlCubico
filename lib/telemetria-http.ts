@@ -29,9 +29,9 @@ async function leerConsulta(req: IncomingMessage): Promise<Record<string, unknow
 }
 
 function vistaDeCuenta(summary: NonNullable<Awaited<ReturnType<Configuracion['consultar']>>>, mostrarHistorial = false) {
-  const { cuenta, historial, fotos, ...telemetria } = summary;
+  const { cuenta, historial, fotos, fotosValidadas, ...telemetria } = summary;
   return { accountId: cuenta.id, medidor: cuenta.medidor, ...telemetria,
-    ...(mostrarHistorial ? { historial, fotos, numeroCliente: cuenta.numeroCliente } : {}) };
+    ...(mostrarHistorial ? { historial, fotos, fotosValidadas, numeroCliente: cuenta.numeroCliente } : {}) };
 }
 
 function crearServidorTelemetria(config: Configuracion | null, fetchSesion: typeof fetch = fetch): Server {
@@ -84,7 +84,9 @@ function crearServidorTelemetria(config: Configuracion | null, fetchSesion: type
         }
         const summary = await config.consultar(cuentaTelemetria.id);
         if (summary && config.fotos) {
-          return responder(res, 200, vistaDeCuenta({ ...summary, fotos: await config.fotos().catch(() => []) }, true));
+          const fotos = await config.fotos().catch(() => []);
+          return responder(res, 200, vistaDeCuenta({ ...summary, fotos,
+            fotosValidadas: fotos.filter(item => item.estado === 'validada') }, true));
         }
         return responder(res, summary ? 200 : 404, summary ? vistaDeCuenta(summary, true) : { error: 'not_found' });
       } catch {
