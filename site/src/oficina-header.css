@@ -25,31 +25,9 @@
   gap: 14px;
 }
 
-.oc-masthead-brand {
-  position: relative;
-  display: flex;
-  flex: none;
-}
-.oc-masthead-logo { width: 104px; height: auto; display: block; }
-[data-office-mode='dia'] .oc-masthead-logo { filter: brightness(0); }
-
-@media (forced-colors: active) {
-  @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
-    .oc-masthead-brand::after {
-      position: absolute;
-      inset: 0;
-      -webkit-mask: url('/marca-orilla.png') center / contain no-repeat;
-      mask: url('/marca-orilla.png') center / contain no-repeat;
-      forced-color-adjust: none;
-      background: CanvasText;
-      pointer-events: none;
-      content: "";
-    }
-    .oc-masthead-logo { opacity: 0; }
-  }
-}
-
 .oc-masthead-tools { display: flex; min-width: 0; align-items: center; gap: 7px; }
+.oc .oc-masthead-inner { flex-wrap: wrap; row-gap: 4px; }
+.oc .oc-masthead-tools { margin-inline-start: auto; }
 .oc-masthead-control {
   display: inline-flex;
   min-height: 44px;
@@ -133,7 +111,7 @@
 
 @media (max-width: 520px) {
   .oc-masthead-inner { min-height: 56px; }
-  .oc-masthead-logo { width: 90px; }
+  .oc .oc-masthead-inner > .alcubico-brand { font-size: 1.125rem; }
   .oc-masthead-tools { gap: 5px; }
   .oc-masthead-control { min-width: 44px; }
   .oc-masthead-control > span {

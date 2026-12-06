@@ -96,6 +96,29 @@ html[data-mode="noche"] {
   --elevation: 0 8px 24px rgb(0 0 0 / 35%);
 }
 
+:is(.oc, .portal-admin-shell)[data-office-mode="noche"] {
+  --bg: #11151b;
+  --bg-raised: #1b222b;
+  --bg-rest: #232d38;
+  --border: #2d3744;
+  --border-strong: #6b7b90;
+  --text: #edf2f7;
+  --text-body: #c4cedb;
+  --text-muted: #a7b4c5;
+  --alcubico-brand-ink: #fff;
+  --action-text: #b3cffc;
+  --action-soft: #233247;
+  --action-soft-br: #536986;
+  --focus: var(--action-text);
+  --good-text: #9bd8b9;
+  --good-soft: #20352f;
+  --good-soft-br: #385c4e;
+  --warn: #f1c180;
+  --warn-soft: #33291d;
+  --warn-soft-br: #6c543a;
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
   html:not([data-mode]) { color-scheme: dark; }
 }

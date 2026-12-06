@@ -20,34 +20,14 @@
 }
 
 .portal-admin-shell[data-office-mode="noche"] {
-  --bg: #11151b;
-  --bg-raised: #1b222b;
-  --bg-rest: #232d38;
-  --border: #2d3744;
-  --border-strong: #6b7b90;
-  --text: #edf2f7;
-  --text-body: #c4cedb;
-  --text-muted: #a7b4c5;
-  --alcubico-brand-ink: #fff;
-  --admin-nav-accent: #b3cffc;
-  --admin-selection: #233247;
-  --admin-selection-border: #536986;
+  --admin-nav-accent: var(--action-text);
+  --admin-selection: var(--action-soft);
+  --admin-selection-border: var(--action-soft-br);
   --admin-rail: #161d26;
   --admin-thread: #141a22;
   --admin-elevation: 0 4px 14px rgb(0 0 0 / 16%);
   --action: #344fa4;
   --action-hover: #3b58b6;
-  --action-text: var(--admin-nav-accent);
-  --action-soft: var(--admin-selection);
-  --action-soft-br: var(--admin-selection-border);
-  --focus: var(--admin-nav-accent);
-  --good-text: #9bd8b9;
-  --good-soft: #20352f;
-  --good-soft-br: #385c4e;
-  --warn: #f1c180;
-  --warn-soft: #33291d;
-  --warn-soft-br: #6c543a;
-  color-scheme: dark;
 }
 
 .portal-admin-shell[data-office-mode="noche"] :is(.meson-lista, .admin-reply, .ficha-footer) {

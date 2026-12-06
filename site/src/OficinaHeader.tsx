@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, CircleAlert, CircleUserRound, LogOut, Moon, Sun } from 'lucide-react';
 import type { SessionActions } from './Access';
-import { brandName } from './AlcubicoBrand';
+import { AlcubicoBrand } from './AlcubicoBrand';
 import './oficina-header.css';
 
 type OficinaHeaderProps = {
@@ -33,11 +33,7 @@ export function OficinaHeader({ mode, onMode, accountName, accountLabel = 'Cuent
   return <>
     <header className="oc-masthead">
       <div className="oc-container oc-masthead-inner">
-        {workspaceTitle ? <p className="admin-workspace-title">{workspaceTitle}</p> : (
-          <span className="oc-masthead-brand">
-            <img className="oc-masthead-logo" src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt={brandName} />
-          </span>
-        )}
+        {workspaceTitle ? <p className="admin-workspace-title">{workspaceTitle}</p> : <AlcubicoBrand />}
         <div className="oc-masthead-tools">
           <button className="oc-masthead-control oc-theme-toggle" type="button" onClick={onMode} title={modeLabel}>
             {mode === 'dia' ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}

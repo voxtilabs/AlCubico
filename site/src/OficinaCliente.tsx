@@ -224,7 +224,7 @@ function OfficeContent({ data }: { data: OfficeData }) {
         <section className="oc-panel oc-record" aria-label="Historial de lecturas">
           <h2><Gauge size={21} aria-hidden="true" />Historial de lecturas</h2>
           {linked ? !dailyReadings.length && <p className="oc-empty">
-            {telemetry ? 'No hay capturas en el período.' : meter.failed ? 'El historial de AWS no está disponible.' : 'Consultando el historial en AWS…'}
+            {telemetry ? 'No hay capturas en el período.' : meter.failed ? 'El historial de lecturas no está disponible.' : 'Consultando el historial de lecturas…'}
           </p> : !readings.length && <p className="oc-empty">No hay lecturas registradas para este medidor.</p>}
           {!!dailyReadings.length && <ul className="oc-list" role="list" aria-label="Resumen diario">
             {dailyReadings.map((day) => <li key={day.fecha}>
@@ -269,7 +269,7 @@ function OfficeContent({ data }: { data: OfficeData }) {
               <dd>{telemetry.ultimaLectura ? <TelemetryDate date={telemetry.ultimaLectura.fecha} /> : 'Sin registro'}</dd>
             </div>
             {telemetry.ultimaCaptura && <div>
-              <dt>Última foto recibida por AWS</dt>
+              <dt>Última foto recibida</dt>
               <dd><TelemetryDate date={telemetry.ultimaCaptura.fecha} /> · {telemetry.ultimaCaptura.estado === 'validada' ? 'Validada' : 'En revisión'}</dd>
             </div>}
           </dl>
@@ -284,7 +284,7 @@ function MeterOverview({ account, data: telemetry, failed, retry }: ReturnType<t
   return <section className="oc-panel oc-meter" aria-labelledby={titleId}>
     <h2 id={titleId}><Gauge size={21} aria-hidden="true" />Lectura del medidor y tarifa</h2>
     {!telemetry ? <div className="oc-notice">
-      <p role="status">{failed ? 'No pudimos consultar las lecturas y tarifas de AWS.' : 'Consultando el medidor en AWS…'}</p>
+      <p role="status">{failed ? 'No pudimos consultar las lecturas y tarifas.' : 'Consultando el medidor…'}</p>
       {failed && <button className="oc-button" type="button" onClick={retry}>Reintentar</button>}
     </div> : <MeterValues account={account} telemetry={telemetry} failed={failed} />}
   </section>;
@@ -295,7 +295,7 @@ function MeterValues({ account, telemetry, failed }: { account: OfficeData['acco
   const monto = cierreMes.montoReferencialClp;
   const montoMedido = cierreMes.montoObservadoClp ?? null;
   return <>
-    {failed && <p role="status">Mostrando la última consulta de AWS disponible.</p>}
+    {failed && <p role="status">Mostrando la última consulta disponible.</p>}
     <dl className="oc-meter-metrics">
       <div><dt>Lectura acumulada</dt><dd>{liters(telemetry.lecturaAcumuladaLitros)}</dd></div>
       <div><dt>Consumo observado en {number.format(telemetry.diasPeriodo)} {telemetry.diasPeriodo === 1 ? 'día' : 'días'}</dt>
@@ -384,7 +384,7 @@ function TariffPdf({ account, data }: { account: OfficeData['account']; data: Te
 function AwsMeterPhotos({ data, failed }: { data: TelemetriaOficina | null; failed: boolean }) {
   const photos = (data?.fotosValidadas ?? data?.fotos ?? []).filter(photo => photo.estado === 'validada');
   if (!photos.length) return <p className="oc-empty">{data ? 'Todavía no hay fotos con lectura validada para mostrar.'
-    : failed ? 'No pudimos consultar las fotos de AWS.' : 'Consultando fotos del medidor…'}</p>;
+    : failed ? 'No pudimos consultar las fotos del medidor.' : 'Consultando fotos del medidor…'}</p>;
 
   return <ul className="oc-photos" role="list">
     {newestFirst(photos, photo => photo.fecha).map(photo => <li key={photo.id}>
