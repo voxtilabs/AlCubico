@@ -1,6 +1,6 @@
 # AlCubico — Infraestructura
 
-AlCubico es el nombre del producto; WaterX identifica el repositorio GitHub y el job técnico de Jenkins. Diagrama de infraestructura (Jenkins en la VPS, nginx, staging). El dominio nuevo `al3.voxtilabs.cl` está PENDIENTE de DNS hacia la VPS.
+AlCubico es el nombre del producto; WaterX identifica el repositorio GitHub y el job técnico de Jenkins. Nginx y Certbot ya tienen vhost y certificado para `al3.voxtilabs.cl`. El DNS público es inconsistente: algunos resolvers apuntan a la VPS y otros a Vercel. Forzando la IP VPS se verifica HTTPS 200; el acceso público normal puede caer en Vercel y devolver 404 hasta que se corrijan todos los registros DNS.
 
 ## Runtime y CI/CD
 
@@ -14,7 +14,7 @@ flowchart TB
       CI["rama feat/*<br/>Validate → Package → Archive"]
       CD["rama main<br/>Validate → Package → Archive → Publish Staging"]
     end
-    NG["nginx :80/:443<br/>server_name vox4u.voxtilabs.cl"]
+    NG["nginx :80/:443<br/>server_name al3.voxtilabs.cl<br/>Let's Encrypt activo"]
     STG["/var/www/vox4u-public/waterx/<br/>index.html · styles.css · app.js<br/>SHA256SUMS · VERSION"]
 
     LITE["LiteLLM :4000"]
@@ -49,7 +49,7 @@ sequenceDiagram
   J->>G: poll SCM detecta main
   J->>J: Validate + Package + Archive
   J->>N: copia dist/ a /waterx/ + VERSION (sha, build)
-  J->>N: curl -H "Host: vox4u.voxtilabs.cl" -> HTTP 200
+  J->>N: curl --resolve al3.voxtilabs.cl:443:127.0.0.1 -> HTTPS 200
 ```
 
 ## Qué es real y qué no
@@ -57,17 +57,17 @@ sequenceDiagram
 | Capa | Estado |
 |---|---|
 | Jenkins multibranch en la VPS | Real, en ejecución |
-| Staging actual en `https://vox4u.voxtilabs.cl/waterx/` | Verificado HTTP 200 con certificado válido |
-| Dominio solicitado `al3.voxtilabs.cl` | DNS apunta a hosting externo (216.198.79.x); falta apuntar a VPS y configurar vhost/cert |
+| Staging AlCubico en `https://al3.voxtilabs.cl/waterx/` | VPS: HTTPS 200 verificado al forzar IP 164.77.90.202 |
+| DNS público de `al3.voxtilabs.cl` | Inconsistente: 1.1.1.1/9.9.9.9 -> VPS; 8.8.8.8 -> Vercel (216.198.79.x), que responde 404 |
 | GitHub Actions | Deshabilitado (CI exclusivo Jenkins) |
-| HTTPS | Activo para `vox4u.voxtilabs.cl`; pendiente para `al3.voxtilabs.cl` |
+| HTTPS | Certificado Let's Encrypt activo en la VPS; acceso externo normal depende de corregir DNS convergente |
 | ESP32-CAM / OCR | Pendiente (hardware de Bruno) |
 | Mistral | Clave verificada; aún no conectada al flujo |
 
 ## Datos verificados
 
-- Jenkins: `main` build #4 SUCCESS (sha `aa58bc9`); `feat/lino-backend` build #1 SUCCESS (sha `9c68c72`).
-- Staging verificado: `https://vox4u.voxtilabs.cl/waterx/` (HTTP 200; build #7, sha `2f860a2`). Mantener `/waterx/` por compatibilidad técnica.
-- Dominio solicitado `al3.voxtilabs.cl`: aún resuelve a `216.198.79.x` y devuelve 404; configurar DNS al IP de la VPS, vhost nginx y certificado antes de mover el staging.
+- Jenkins: `main` build #8 SUCCESS (sha `f2390d3`); TypeScript Node 24, typecheck y 188 tests.
+- Staging: `https://al3.voxtilabs.cl/waterx/`; VPS build #8, sha `f2390d3`. HTTPS 200 comprobado al forzar `al3.voxtilabs.cl` a 164.77.90.202; HTTP redirige 301.
+- DNS público inconsistente: resolvers 1.1.1.1/9.9.9.9 devuelven 164.77.90.202; 8.8.8.8 devuelve 216.198.79.1/65 (Vercel), que contesta `DEPLOYMENT_NOT_FOUND` 404. Corregir/remover esos registros Vercel para que el dominio sea estable.
 - Repositorio y job Jenkins siguen llamándose WaterX/`waterx`; el producto se llama AlCubico.
 - Actualizar este diagrama en cada cambio de topología.

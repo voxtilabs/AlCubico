@@ -74,8 +74,8 @@ pipeline {
           printf 'sha=%s\\nbuild=%s\\nfecha=%s\\n' "$GIT_COMMIT" "$BUILD_NUMBER" "$(date -u +%FT%TZ)" > "$STAGING_DIR/VERSION"
           echo "--- VERSION ---"; cat "$STAGING_DIR/VERSION"
           echo "--- curl staging /waterx/ (Host del sitio) ---"
-          # La VPS actualmente sirve vox4u.voxtilabs.cl; al3 requiere DNS al VPS y vhost antes de cambiar este Host.
-          curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' -H "Host: vox4u.voxtilabs.cl" http://127.0.0.1/waterx/
+          # La VPS valida el vhost al3 y su certificado aunque los resolvers externos aún convergen.
+          curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' --resolve al3.voxtilabs.cl:443:127.0.0.1 https://al3.voxtilabs.cl/waterx/
         '''
       }
     }

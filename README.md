@@ -25,8 +25,9 @@ y la atención al cliente comparten **un mismo identificador de caso**:
 ## Infraestructura
 
 Ver [`docs/INFRAESTRUCTURA.md`](docs/INFRAESTRUCTURA.md) para el diagrama completo.
-El staging público actual es `https://vox4u.voxtilabs.cl/waterx/`; `al3.voxtilabs.cl`
-aún no apunta a la VPS y queda pendiente de DNS y vhost.
+El staging está configurado en `https://al3.voxtilabs.cl/waterx/`. El vhost y
+Certbot están activos en la VPS; la propagación DNS es inconsistente y algunos
+resolvers aún dirigen a Vercel (404).
 
 ## Comandos
 
