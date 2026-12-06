@@ -83,13 +83,13 @@ export function ClientTelemetria({ historial }: { historial: boolean }) {
   const tarifa = data.tarifa;
   return (
     <div className="client-stack">
-      <section className="detail-section" aria-labelledby="medidor-al3">
+      <section className="detail-section meter-hero" aria-labelledby="medidor-al3">
         <div className="section-title"><h1 id="medidor-al3">Lecturas del medidor</h1></div>
         <p className="section-p">Cliente {data.numeroCliente} · Medidor <strong>{data.medidor}</strong>{tarifa && <> · {tarifa.comuna}</>}</p>
         {failed && <p role="status">Mostrando la última consulta disponible.</p>}
-        <dl className="reading-comparison telemetria-metricas">
-          <div><dt>Lectura acumulada</dt><dd><strong>{litros(data.lecturaAcumuladaLitros)}</strong></dd></div>
-          <div><dt>Consumo en {data.diasPeriodo} días</dt><dd><strong>{litros(data.consumoObservadoLitros)}</strong></dd></div>
+        <dl className="meter-instruments">
+          <div className="meter-dial"><dt>Lectura acumulada</dt><dd>{data.lecturaAcumuladaLitros===null?'Sin datos':<>{numero.format(data.lecturaAcumuladaLitros)}<small> L</small></>}</dd></div>
+          <div className="meter-period"><dt>Consumo en {data.diasPeriodo} días</dt><dd>{litros(data.consumoObservadoLitros)}</dd></div>
         </dl>
         {data.ultimaLectura && <p className="section-p">
           Última lectura válida <time dateTime={data.ultimaLectura.fecha}>{momento.format(new Date(data.ultimaLectura.fecha))}</time>
@@ -103,7 +103,7 @@ export function ClientTelemetria({ historial }: { historial: boolean }) {
           <strong>{patron[data.patronConsumo]}</strong> · {data.diasConCobertura} días con consumo medido · {data.capturasValidas} válidas · {data.capturasEnRevision} en revisión
         </p>
       </section>
-      <section className="detail-section" aria-labelledby="cierre-al3">
+      <section className="detail-section billing-summary" aria-labelledby="cierre-al3">
         <div className="section-title"><h2 id="cierre-al3">Cierre de {mes.format(new Date(data.cierreMes.mes + '-01'))}</h2></div>
         <dl className="telemetria-metricas telemetria-cierre">
           <div><dt>Consumo observado</dt><dd>{litros(data.cierreMes.consumoObservadoLitros)}</dd></div>

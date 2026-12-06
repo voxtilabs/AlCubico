@@ -174,17 +174,18 @@ function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError,
     <div className="client-shell">
       <SkipLink target="client-main" />
       <header className="client-header">
-        <div className="client-brand"><span className="brand-mark"><Droplets size={17} strokeWidth={2} /></span><strong>AlCubico</strong><span className="brand-divider" aria-hidden="true">/</span><span className="client-context">Mi cuenta</span></div>
+        <div className="client-brand"><img src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt="Al Cúbico" /></div>
         <div className="client-header-meta">
-          <span className="environment"><span className="environment-dot" />{telemetriaAWS ? 'Cuenta de demostración · AWS' : dbDown ? 'Datos de cuenta no disponibles' : 'Portal cliente'}</span>
           <button className="icon-button" type="button" onClick={onMode} aria-label={mode === 'dia' ? 'Activar modo noche' : 'Activar modo día'}>{mode === 'dia' ? <Moon size={17} /> : <Sun size={17} />}</button>
         </div>
       </header>
 
       <div className="client-account-band" data-account={account.accountId}>
         <div className="client-account-id">
+          <span className="client-breadcrumb">Mi cuenta</span>
           <span className="eyebrow">Cuenta de servicio</span>
-          <strong className="mono">{account.accountId}</strong>
+          <strong className="client-account-title">Cuenta {account.accountId}</strong>
+          {(account.address || account.tariff || account.meter) && telemetriaAWS && <dl className="client-facts">{[['Ubicación',account.address],['Tarifa',account.tariff],['Medidor',account.meter]].filter(([,value])=>value).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
           {!telemetriaAWS && <span className="client-account-detail">{account.address} · {account.tariff} · Medidor <span className="mono">{account.meter}</span></span>}
         </div>
         {!telemetriaAWS && <span className={`reading-state ${badge.role === 'warn' ? 'reading-review' : 'reading-valid'}`}>
@@ -208,6 +209,7 @@ function ClientPortal({ account, mode, onMode, caso: miCaso, append, storeError,
       </main>
 
       <footer className="client-footer">
+        <span className="environment"><span className="environment-dot" />{telemetriaAWS ? 'Cuenta de demostración · AWS' : dbDown ? 'Datos de cuenta no disponibles' : 'Portal cliente'}</span>
         <span>{storeError ? `Aviso: ${storeError}` : miCaso ? 'Los mensajes se guardan en tu caso.' : 'Portal de consulta del medidor.'}</span>
         {storeError ? <button type="button" className="text-action" onClick={clearStoreError}>Cerrar aviso</button> : null}
       </footer>

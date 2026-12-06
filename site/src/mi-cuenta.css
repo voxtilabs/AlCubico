@@ -24,7 +24,6 @@
 .client-shell .client-main { grid-area:content; display:block; min-width:0; padding:1rem clamp(1.2rem,4vw,4rem) 2rem; }
 .client-shell .client-stack { width:100%; max-width:78rem; }
 .client-shell .detail-section, .client-main > p[role=status] { padding:clamp(1rem,2vw,2rem); background:var(--surface); border:1px solid var(--rim); border-radius:.85rem; }
-.client-shell .detail-section:has(#medidor-al3) { background:transparent; border:0; padding:0; }
 .client-shell .section-title h1 { font-size:clamp(1.7rem,3.3vw,3rem); line-height:1.06; letter-spacing:-.045em; }
 .client-shell .reading-comparison.telemetria-metricas { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; border:0; padding:0; margin:1.3rem 0 1rem; background:transparent; }
 .client-shell .reading-comparison.telemetria-metricas > div { justify-content:center; overflow:hidden; position:relative; isolation:isolate; min-height:7.4rem; padding:1.2rem; border-radius:.8rem; border:1px solid var(--rim); background:var(--surface); }
@@ -35,6 +34,41 @@
 .client-shell .client-table :is(th,td) { padding:.75rem .55rem; }.client-shell .client-table td { font-variant-numeric:tabular-nums; }
 .client-shell .client-footer { grid-area:foot; border:0; background:transparent; padding:1rem clamp(1.2rem,4vw,4rem); }
 .client-shell :focus-visible { outline:2px solid var(--metric); outline-offset:2px; }
+.client-shell .client-brand img { width:clamp(77px,8vw,118px); height:auto; }
+[data-mode=dia] .client-shell .client-brand img { filter:invert(1); }
+.client-shell .client-breadcrumb { font-size:.84rem; font-weight:650; color:var(--text-body); margin-bottom:clamp(15px,3vw,46px); }
+.client-shell .client-account-id .client-account-title { font:650 clamp(1.7rem,3.2vw,3.75rem)/1.06 var(--font-body); letter-spacing:-.055em; }
+.client-facts { display:flex; flex-wrap:wrap; gap:1rem 2rem; margin:.75rem 0 0; }
+.client-facts dt,.meter-instruments dt { color:var(--text-muted); font-size:.73rem; }
+.client-facts dd { margin:3px 0 0; color:var(--text-body); font-size:.88rem; }
+.client-shell .detail-section.meter-hero { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); column-gap:1.25rem; align-content:center; min-height:clamp(158px,14.4vw,258px); padding:clamp(16px,1.55vw,28px); border:1px solid var(--rim); border-radius:.8rem; background:var(--surface); }
+[data-mode=noche] .client-shell .meter-hero { background:linear-gradient(112deg,#1a2330,#202c3b); }
+.client-shell .meter-hero > :not(.meter-instruments) { grid-column:1; }
+.client-shell .meter-hero .section-title h1 { font-size:clamp(1.05rem,1.65vw,1.8rem); letter-spacing:-.035em; }
+.meter-instruments { grid-column:2; grid-row:1 / span 8; align-self:center; display:flex; align-items:center; justify-content:center; gap:clamp(8px,1vw,22px); margin:0; }
+.meter-dial { flex:0 1 clamp(96px,11vw,180px); aspect-ratio:1; min-width:0; display:flex; justify-content:center; align-items:center; flex-direction:column; color:#edf5ff; background:url('./medidor-esfera.svg') center/contain no-repeat; }
+.meter-instruments .meter-dial dt { font:550 clamp(.48rem,.68vw,.74rem)/1.2 var(--font-body); color:#c4d5eb; text-align:center; }
+.meter-instruments dd { margin:.25rem 0 0; font:650 clamp(1.15rem,2.25vw,2.8rem)/1.1 var(--font-body); letter-spacing:-.045em; }
+.meter-dial dd { max-width:78%; overflow-wrap:anywhere; text-align:center; } .meter-dial small { font-size:.46em; }
+.meter-period { max-width:48%; } .meter-period dd { font-size:clamp(1rem,1.6vw,1.9rem); }
+.client-shell .billing-summary { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,2fr); gap:.3rem 1rem; align-items:start; }
+.billing-summary .telemetria-cierre { margin:0; }
+.billing-summary .section-p { grid-column:1/-1; }
+@media(min-width:721px) {
+  .client-shell { position:relative; grid-template-rows:auto 1fr auto; grid-template-areas:'brand account' 'tabs content' 'foot content'; }
+  .client-shell .client-header { position:relative; z-index:1; padding:clamp(18px,2vw,34px); }
+  .client-shell .client-header-meta { position:absolute; top:1rem; left:calc(100vw - 5rem); width:3rem; }
+  .client-shell .client-account-band { padding-block:1.3rem .75rem; }
+  .client-shell .client-tabs { grid-area:auto; position:absolute; inset:clamp(100px,10vw,160px) auto auto 0; width:var(--rail-width); }
+  .client-shell .client-footer { flex-direction:column; align-items:flex-start; gap:.5rem; padding:1rem 1rem 4rem; }
+  #root:has(.client-shell) > .session-strip { position:fixed; bottom:0; left:0; z-index:3; width:clamp(10.5rem,16vw,16rem); justify-content:flex-start; background:var(--bg-raised); padding:.6rem; border-top:1px solid var(--border); }
+  #root:has(.client-shell) > .session-strip > span:first-child { display:none; }
+}
+@media(max-width:720px) {
+  .client-shell .detail-section.meter-hero,.client-shell .billing-summary { grid-template-columns:minmax(0,1fr); }
+  .meter-instruments { grid-column:1; grid-row:auto; justify-content:flex-start; margin-block:.65rem; gap:1rem; }
+  .billing-summary .telemetria-cierre { grid-template-columns:repeat(auto-fit,minmax(95px,1fr)); }
+}
 @media(max-width:720px) {
   .client-shell { display:flex; background:var(--wash); }
   .client-shell .client-header { flex-direction:row; align-items:center; justify-content:space-between; background:var(--rail); }
