@@ -101,15 +101,37 @@ FROM target AS t;`;
 const INBOUND = `${INSERT_WHATSAPP}\n${context(WHATSAPP_TARGET)}`;
 const OUTBOUND = `${INSERT_WHATSAPP}\nWITH ${INPUT} SELECT to_jsonb(EXISTS (${WHATSAPP_TARGET}));`;
 // Resolve the active binding again; account identifiers in user text never select data.
-const CUSTOMER_FACTS = `WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
-SELECT json_build_object('caso', json_build_object('folio',c.case_id,'estado',c.status,'cargo_bloqueado',c.billing_blocked),
+const FACTS_BODY = `json_build_object('caso', json_build_object('folio',c.case_id,'estado',c.status,'cargo_bloqueado',c.billing_blocked),
  'documentos_ultimos_6',coalesce((SELECT json_agg(x ORDER BY x.periodo DESC,x.folio) FROM (
    SELECT b.folio,to_char(b.period,'YYYY-MM') periodo,b.due_date vencimiento,b.service_amount_clp servicio_clp,b.total_clp total_clp,b.payment_status pago
    FROM public.client_bills b WHERE b.account_id=t.account_id ORDER BY b.period DESC,b.folio LIMIT 6)x),'[]'),
  'lecturas_ultimas_3',coalesce((SELECT json_agg(x ORDER BY x.fecha DESC) FROM (
    SELECT r.taken_at fecha,r.legible,CASE WHEN r.legible THEN r.value END m3 FROM public.readings r WHERE r.account_id=t.account_id
-   ORDER BY r.taken_at DESC,r.reading_id DESC LIMIT 3)x),'[]')) FROM target t
+   ORDER BY r.taken_at DESC,r.reading_id DESC LIMIT 3)x),'[]'))`;
+const CUSTOMER_FACTS = `WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+SELECT ${FACTS_BODY} FROM target t
  JOIN public.cases c ON (c.case_id,c.account_id)=(t.case_id,t.account_id);`;
+// Read-only case context for a WhatsApp callback request: the link resolves
+// through the message already stored, never through client-provided IDs.
+const CALLBACK_CONTEXT = `WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+SELECT json_build_object('linked',true,'caseId',t.case_id,'accountId',t.account_id,'name',(SELECT a.name FROM public.accounts a WHERE a.account_id=t.account_id),
+ 'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('canal','whatsapp','actor',w.actor,'texto',w.texto) ORDER BY w.occurred_at,w.source_account,w.source_chat,w.source_message)
+   FROM (SELECT actor,left(body,450) AS texto,occurred_at,source_account,source_chat,source_message FROM public.omni_wa_messages
+     WHERE (case_id,account_id)=(t.case_id,t.account_id) AND body ~ '[^[:space:]]'
+     ORDER BY occurred_at DESC,source_account DESC,source_chat DESC,source_message DESC LIMIT 8) w),'[]'::jsonb),
+ 'facts',(SELECT ${FACTS_BODY} FROM public.cases c WHERE (c.case_id,c.account_id)=(t.case_id,t.account_id)))
+FROM target t;`;
+// Insert-or-ignore, then read back: a call already bound to another case never
+// gets reassigned.
+const BIND_VOICE = `WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+INSERT INTO public.omni_voice_bindings(source_tenant,source_agent,source_call,case_id,account_id,verified_at)
+SELECT i.data->>'tenant', i.data->>'agent', i.data->>'callId', t.case_id, t.account_id, now()
+FROM input i JOIN target t ON true
+ON CONFLICT (source_tenant, source_call) DO NOTHING;
+WITH ${INPUT}, target AS (${WHATSAPP_TARGET})
+SELECT json_build_object('bound',(b.case_id,b.account_id)=(t.case_id,t.account_id),'caseId',t.case_id)
+FROM input i JOIN target t ON true
+JOIN public.omni_voice_bindings b ON b.source_tenant=i.data->>'tenant' AND b.source_call=i.data->>'callId';`;
 const VOICE_CONTEXT = context(VOICE_TARGET);
 
 // query must send SQL to psql -AtX via stdin, and reject on a failed process
@@ -158,6 +180,14 @@ function crearStore({ query } = {}) {
     },
     inbound: (event) => save(event, 'customer', INBOUND),
     customerFacts: (event) => run({sourceAccount:event.sourceAccount,sourceChat:event.sourceChat,sourceMessage:event.sourceMessage}, CUSTOMER_FACTS),
+    async callbackContext({sourceAccount,sourceChat,sourceMessage} = {}) {
+      if (![sourceAccount, sourceChat, sourceMessage].every(validId)) return null;
+      return run({sourceAccount, sourceChat, sourceMessage}, CALLBACK_CONTEXT);
+    },
+    async bindVoiceCall({sourceAccount,sourceChat,sourceMessage,tenant,agent,callId} = {}) {
+      if (![sourceAccount, sourceChat, sourceMessage, tenant, agent, callId].every(validId)) return null;
+      return run({sourceAccount, sourceChat, sourceMessage, tenant, agent, callId}, BIND_VOICE);
+    },
     outbound: (event) => save(event, 'agent', OUTBOUND),
     async voiceContext(call) {
       const { tenant, agent, callId } = call ?? {};

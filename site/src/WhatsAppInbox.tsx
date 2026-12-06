@@ -108,6 +108,11 @@ function ackLabel(reply: string) {
     case 'file_uncertain': return 'Envío del adjunto sin confirmar';
     case 'ai_accepted': return 'Respuesta generada por IA aceptada por Zernio';
     case 'fallback_accepted': return 'Aviso de indisponibilidad aceptado por Zernio';
+    case 'callback_queued': return 'Llamada solicitada por WhatsApp';
+    case 'callback_placed': return 'Llamada saliente pedida a Voxia';
+    case 'callback_failed': return 'No se pudo llamar';
+    case 'callback_uncertain': return 'Llamada sin confirmar';
+    case 'callback_done': return 'Llamada finalizada';
     default: return null;
   }
 }
