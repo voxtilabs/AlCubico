@@ -139,21 +139,33 @@ function crearIngesta() {
     return registros.get(clave(accountId, captureId)) || null;
   }
 
-  function listar(accountId: unknown): Lectura[] {
-    return Array.from(registros.values())
-      .filter(r => r.accountId === accountId)
-      .sort((a, b) => {
-        if (a.takenAt < b.takenAt) return -1;
-        if (a.takenAt > b.takenAt) return 1;
-        return 0;
-      });
+  function listar(accountId?: unknown): Lectura[] {
+    const valores = Array.from(registros.values());
+    const filtrados = accountId === undefined ? valores : valores.filter(r => r.accountId === accountId);
+    return filtrados.sort((a, b) => {
+      if (a.takenAt < b.takenAt) return -1;
+      if (a.takenAt > b.takenAt) return 1;
+      return 0;
+    });
+  }
+
+  function resumen(accountId?: unknown) {
+    const items = listar(accountId);
+    const cuentas = Array.from(new Set(items.map(r => r.accountId)));
+    const ultimaLectura = items.length ? items[items.length - 1] : null;
+    return {
+      accountId: accountId === undefined ? null : String(accountId),
+      totalLecturas: items.length,
+      cuentas: cuentas.length,
+      ultimaLectura: ultimaLectura
+    };
   }
 
   function total() {
     return registros.size;
   }
 
-  return { registrar: registrar, obtener: obtener, listar: listar, total: total };
+  return { registrar: registrar, obtener: obtener, listar: listar, resumen: resumen, total: total };
 }
 
 module.exports = { crearIngesta: crearIngesta };
