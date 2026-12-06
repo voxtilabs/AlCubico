@@ -5,6 +5,7 @@ export function Access({ children }: { children: (session:Session)=>ReactNode })
   const [session,setSession] = useState<Session|null>(null);
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
+  const [passwordStep,setPasswordStep] = useState(false);
   useEffect(()=>{
     let live=true;
     const expired=()=>{setSession(null);setError('Tu sesión venció. Vuelve a ingresar.');};
@@ -13,7 +14,9 @@ export function Access({ children }: { children: (session:Session)=>ReactNode })
     return ()=>{live=false;window.removeEventListener('alcubico-session-expired',expired);};
   },[]);
   async function login(e:FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const f=new FormData(e.currentTarget); setBusy(true);setError('');
+    e.preventDefault();
+    if (!passwordStep) { setPasswordStep(true); return; }
+    const f=new FormData(e.currentTarget); setBusy(true);setError('');
     try {const r=await fetch(endpoint('login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:f.get('email'),password:f.get('password')})}); const s=await r.json(); if(!r.ok)throw new Error(s.error||'No se pudo ingresar'); location.hash=s.role==='admin'?'#/admin':'#/cliente';setSession(s);}
     catch(e){setError(e instanceof Error?e.message:'No se pudo ingresar');}finally{setBusy(false);}
   }
@@ -21,18 +24,18 @@ export function Access({ children }: { children: (session:Session)=>ReactNode })
   if(session)return <><div className="session-strip"><span>{session.role==='admin'?'Operaciones':'Mi cuenta'}</span><button type="button" disabled={busy} onClick={logout}>Cerrar sesión</button>{error&&<span role="alert">{error}</span>}</div>{children(session)}</>;
   return <main className="al3-access">
     <section className="al3-paper" aria-labelledby="access-title">
-      <div className="al3-brand"><b>AL3</b><strong>Al Cúbico</strong></div>
+      <div className="al3-brand"><img src={`${import.meta.env.BASE_URL}marca-orilla.png`} width="100" height="40" alt="Al Cúbico" /></div>
       <form className="al3-form" onSubmit={login}>
-        <h1 id="access-title">Iniciar sesión</h1><p>Ingresa a tu espacio de trabajo.</p>
+        <h1 id="access-title">Tu historial<br/>de agua</h1><p>{passwordStep ? 'Ingresa tu contraseña para iniciar sesión.' : 'Escribe tu correo para acceder a las lecturas de tu instalación.'}</p>
         <label>Correo electrónico<input name="email" type="email" placeholder="nombre@empresa.cl" required autoComplete="username" /></label>
-        <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
+        {passwordStep && <label>Contraseña<input name="password" type="password" required autoComplete="current-password" autoFocus /></label>}
         {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>Iniciar sesión</button>
+        <button disabled={busy}>{passwordStep ? 'Iniciar sesión' : 'Continuar'} <span aria-hidden="true">→</span></button>
       </form>
+      <small className="al3-credit">VoxTi</small>
     </section>
-    <aside className="al3-lente" aria-label="Sistema de lectura óptica del agua">
-      <strong>Desde<br/>la lente.</strong><p>Una mirada a cada lectura de agua.<br/>Al Cúbico / Gestión hídrica</p>
-      <div><img src={`${import.meta.env.BASE_URL}diafragma.svg`} width="160" height="160" alt=""/><small>AL3 / SISTEMA DE LECTURA<br/>ÓPTICA DEL AGUA</small></div>
+    <aside className="al3-lente" style={{backgroundImage:`url(${import.meta.env.BASE_URL}orilla.webp)`}} aria-labelledby="shore-title">
+      <div><strong id="shore-title">En la orilla<br/>del agua.</strong><p>Consulta las lecturas de tu instalación.</p></div>
     </aside>
   </main>;
 }

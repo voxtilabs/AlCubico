@@ -2,23 +2,21 @@
 .session-strip { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 4px 16px; background: var(--bg-rest); color: var(--text-body); font-size: 13px; }
 .session-strip button { font: inherit; padding: 6px 12px; color: var(--action-text); background: transparent; border: none; cursor: pointer; }
 
-.al3-access { --sheet:#f7f4ed; --ink:#232731; --blue:#293fc8; display:grid; grid-template-columns:48.8% 1fr; min-height:100svh; background:var(--sheet); color:var(--ink); color-scheme:light; }
-.al3-paper { position:relative; display:grid; justify-items:center; align-content:center; padding:112px 0 64px; }
-.al3-brand { position:absolute; inset:5% auto auto 10%; display:flex; align-items:center; gap:12px; }
-.al3-brand b { color:white; background:var(--blue); padding:4px 12px; font-size:24px; border-radius:2px; }
-.al3-form { width:min(67%,32rem); display:grid; gap:16px; }
-.al3-form h1 { margin:0; font-size:clamp(30px,3vw,52px); line-height:1.04; letter-spacing:-.04em; }
-.al3-form p { color:#535962; margin:0 0 12px; }
-.al3-form label { display:grid; gap:8px; font-size:14px; font-weight:600; }
-.al3-form input,.al3-form button { font:inherit; width:100%; min-height:44px; border-radius:4px; padding:10px 12px; }
-.al3-form input { background:#faf8f3; color:var(--ink); border:1px solid #a8a7a1; }
-.al3-form button { border:0; background:var(--blue); color:white; cursor:pointer; }
+.al3-access { --ink:#f6f7f7; --blue:#4058ec; display:grid; grid-template-columns:minmax(0,41.8fr) minmax(0,58.2fr); min-height:100svh; background:#181c1f; color:var(--ink); color-scheme:dark; }
+.al3-paper { display:grid; grid-template-rows:auto 1fr auto; background:linear-gradient(115deg,#212528,#13161b); padding:clamp(20px,2.4vw,40px) 0 clamp(16px,2vw,34px); }
+.al3-brand,.al3-credit { margin-inline:8%; } .al3-brand img { display:block; width:clamp(94px,10.55vw,165px); height:auto; }
+.al3-credit { font-weight:700; font-size:clamp(14px,1.6vw,22px); }
+.al3-form { width:73.2%; max-width:34rem; margin:auto; padding:clamp(32px,5vw,64px) 0 24px; display:grid; gap:clamp(10px,1.1vw,18px); }
+.al3-form h1 { margin:0; font-size:clamp(35px,3.85vw,68px); font-weight:600; line-height:1.01; letter-spacing:-.038em; color:var(--ink); }
+.al3-form p { font-size:clamp(12px,1.23vw,18px); color:#b6bcc2; margin:0 0 1em; line-height:1.42; }
+.al3-form p[role=alert] { color:#ffb6ae; margin:0; }
+.al3-form label { display:grid; gap:5px; font-size:clamp(12px,1.1vw,16px); font-weight:500; }
+.al3-form input,.al3-form button { font:inherit; width:100%; min-height:max(40px,4.1vw); border-radius:6px; padding:9px 12px; }
+.al3-form input { background:#191e24; color:var(--ink); border:1px solid #505862; }
+.al3-form button { display:flex; align-items:center; justify-content:space-between; font-weight:650; border:0; background:var(--blue); color:white; cursor:pointer; }
 .al3-form button:disabled { opacity:.65; cursor:wait; }
 .al3-form :focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
-.al3-lente { display:grid; align-content:center; padding:48px 10%; background:#181c25; color:#f7f6ef; }
-.al3-lente strong { font-size:clamp(56px,6vw,96px); letter-spacing:-.06em; line-height:1; }
-.al3-lente p { color:#adb3be; line-height:1.55; }
-.al3-lente div { margin-top:8%; border-top:1px solid #373e49; padding-top:24px; }
-.al3-lente img { display:block; width:min(36%,160px); height:auto; margin:auto; }
-.al3-lente small { display:block; margin-top:16px; color:#abb5bf; font:11px/1.5 var(--font-mono); }
-@media(max-width:700px) { .al3-access { grid-template-columns:1fr; } .al3-paper { padding:100px 24px 40px; } .al3-form { width:min(100%,26rem); } .al3-brand { top:24px; left:24px; } .al3-lente { padding:32px 24px; grid-template-columns:1fr 96px; column-gap:16px; } .al3-lente strong { font-size:48px; } .al3-lente div { grid-area:1 / 2 / 3 / 3; align-self:center; padding:0; border:0; } .al3-lente img { width:80px; } }
+.al3-lente { display:grid; align-content:end; padding:8%; background:#106378 center/cover no-repeat; color:white; }
+.al3-lente strong { display:block; font-size:clamp(48px,6.48vw,112px); font-weight:550; letter-spacing:-.055em; line-height:.98; }
+.al3-lente p { color:white; margin:2.35vw 0 0; font-size:clamp(12px,1.15vw,18px); line-height:1.45; }
+@media(max-width:700px) { .al3-access {grid-template-columns:1fr;} .al3-paper {min-height:clamp(30rem,74svh,42rem);} .al3-form {width:84%;} .al3-lente {min-height:18rem; padding:2rem 8%; background-position:center 44%;} }
