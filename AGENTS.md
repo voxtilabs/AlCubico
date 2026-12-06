@@ -16,14 +16,14 @@ Guía mínima para agentes de bajo costo trabajando en WaterX.
 - `docs/CONTRATO.md`: contrato de datos + reglas V1-V5. **Léelo antes de tocar `lib/` o `fixtures/`.**
 - `fixtures/index.json`: datos 100% sintéticos + casos esperados de validación.
 - `site/`: mockup HTML estático accesible (mobile-first). Los canales WhatsApp/SIP son demo.
-- `lib/*.ts`: dominio WaterX; TypeScript estricto y ejecutado nativamente con Node 24.
+- `lib/*.ts`: dominio WaterX; TypeScript estricto y ejecutado nativamente con Node 24. La API CommonJS se mantiene durante la migración.
 - `Jenkinsfile`: Jenkins multibranch (Setup → Typecheck+Tests → Package → Archive+smoke; Publish Staging solo en main).
 
 ## Tareas comunes
 
-- Correr pruebas: `node --test` (debe quedar en verde).
+- Correr verificación completa con Node 24: `pnpm typecheck && node --test`.
 - Empaquetar y verificar: `node tools/pack.js && node test/smoke.js`.
-- Cambios en reglas: actualizar `lib/validate.js`, los casos en `fixtures/index.json`
+- Cambios en reglas: actualizar `lib/validate.ts`, los casos en `fixtures/index.json`
   (`validationTests`), y sumar tests en `test/`. Mantener `docs/CONTRATO.md` sincronizado.
 - Cambios en el mockup: mantener accesible (labels, roles, contraste, skip-link, `lang="es"`)
   y mobile-first. No agregar frameworks ni CDN.

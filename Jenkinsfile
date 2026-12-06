@@ -23,9 +23,18 @@ pipeline {
     stage('Setup TypeScript') {
       steps {
         echo 'Instalando herramientas de desarrollo fijadas por pnpm-lock.yaml'
-        sh 'node --version'
-        sh 'pnpm --version'
-        sh 'pnpm install --frozen-lockfile'
+        sh '''
+          set -eu
+          node --version
+          node -e "const major = Number(process.versions.node.split('.')[0]); if (major < 24) { console.error('Node.js 24 or newer is required; found ' + process.version); process.exit(1); }"
+          expected_pnpm="$(node -p "require('./package.json').packageManager")"
+          actual_pnpm="pnpm@$(pnpm --version)"
+          if [ "$actual_pnpm" != "$expected_pnpm" ]; then
+            echo "Expected $expected_pnpm, found $actual_pnpm" >&2
+            exit 1
+          fi
+          pnpm install --frozen-lockfile
+        '''
       }
     }
 

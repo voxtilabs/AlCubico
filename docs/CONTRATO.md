@@ -36,7 +36,7 @@ personas ni cuentas reales.
 }
 ```
 
-Reglas (implementadas en `lib/validate.js`, probadas en `test/`):
+Reglas (implementadas en `lib/validate.ts`, probadas en `test/`):
 
 | # | Regla | Resultado |
 |---|-------|-----------|
