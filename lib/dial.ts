@@ -1,5 +1,8 @@
 'use strict';
 
+export type {};
+
+
 /**
  * WaterX — lectura de dígitos del medidor con doble método.
  *
@@ -13,7 +16,10 @@
  *   'falta_segundo_metodo'; sin acuerdo -> 'sin_acuerdo_ocr'.
  */
 
-function esDigitoValido(valor) {
+type Digito = { valor?: unknown; color?: unknown; pos?: unknown; confiable?: unknown };
+type ResultadoDial = { valorM3: number | null; estado: 'revision' | 'validada'; motivos: string[]; confianza?: number };
+
+function esDigitoValido(valor: unknown): valor is number | string {
   if (typeof valor === 'number') {
     return Number.isInteger(valor) && valor >= 0 && valor <= 9;
   }
@@ -23,14 +29,14 @@ function esDigitoValido(valor) {
   return false;
 }
 
-function esNegro(d) {
+function esNegro(d: unknown): d is Digito {
   // Solo el 'rojo' es dígito decimal (excluido del m3). Todo lo demás —
   // 'negro', sin color o color desconocido — cuenta como dígito de m3:
   // así ningún dígito desaparece en silencio por su color.
-  return d !== null && typeof d === 'object' && d.color !== 'rojo';
+  return d !== null && typeof d === 'object' && (d as Digito).color !== 'rojo';
 }
 
-function normalizarAlternativa(alternativa) {
+function normalizarAlternativa(alternativa: unknown): unknown {
   if (alternativa === null || alternativa === undefined) return undefined;
   if (Array.isArray(alternativa)) {
     // Array de dígitos (segundo método OCR): une y valida.
@@ -38,8 +44,9 @@ function normalizarAlternativa(alternativa) {
     const partes = [];
     for (const d of alternativa) {
       if (d !== null && typeof d === 'object') {
-        if (!esDigitoValido(d.valor)) return null; // inválido -> sin acuerdo
-        partes.push(String(d.valor));
+        const digito = d as Digito;
+        if (!esDigitoValido(digito.valor)) return null; // inválido -> sin acuerdo
+        partes.push(String(digito.valor));
       } else if (esDigitoValido(d)) {
         partes.push(String(d));
       } else {
@@ -49,8 +56,9 @@ function normalizarAlternativa(alternativa) {
     return parseInt(partes.join(''), 10);
   }
   if (typeof alternativa === 'object') {
-    if (Object.prototype.hasOwnProperty.call(alternativa, 'valorM3')) alternativa = alternativa.valorM3;
-    else if (Object.prototype.hasOwnProperty.call(alternativa, 'valor')) alternativa = alternativa.valor;
+    const objeto = alternativa as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(objeto, 'valorM3')) alternativa = objeto.valorM3;
+    else if (Object.prototype.hasOwnProperty.call(objeto, 'valor')) alternativa = objeto.valor;
     else return undefined;
   }
   if (typeof alternativa === 'number' && isFinite(alternativa)) return Math.trunc(alternativa);
@@ -58,11 +66,11 @@ function normalizarAlternativa(alternativa) {
   return alternativa;
 }
 
-function leerDial(digitos, opciones) {
-  var lista = Array.isArray(digitos) ? digitos : [];
+function leerDial(digitos: unknown, opciones?: { alternativa?: unknown }): ResultadoDial {
+  var lista: Digito[] = Array.isArray(digitos) ? digitos.filter(esNegro) : [];
   var alternativa = opciones ? normalizarAlternativa(opciones.alternativa) : undefined;
 
-  var negros = lista.filter(esNegro);
+  var negros = lista;
 
   if (negros.length === 0) {
     return { valorM3: null, estado: 'revision', motivos: ['sin_digitos_negros'] };
@@ -91,7 +99,7 @@ function leerDial(digitos, opciones) {
   }
 
   // Validez de cada dígito negro: valor presente, válido y confiable.
-  var motivos = [];
+  var motivos: string[] = [];
   negros.forEach(function (d) {
     var pos = (typeof d.pos === 'number' && isFinite(d.pos)) ? d.pos : null;
     if (d.valor === null || d.valor === undefined) {

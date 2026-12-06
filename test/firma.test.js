@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
-const { verificarFirmaZernio, extraerEventoId } = require('../lib/firma.js');
+const { verificarFirmaZernio, extraerEventoId } = require('../lib/firma.ts');
 
 const SECRETO = 's3cr3t0-de-prueba';
 

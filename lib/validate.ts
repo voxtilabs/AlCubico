@@ -1,9 +1,17 @@
 'use strict';
 
+export type {};
+
+
 /**
  * WaterX — validación de lecturas de medidor (reglas V1-V5 del contrato).
  * Módulo puro, sin dependencias. Usado por tests y por el mockup vía data-attributes.
  */
+
+type Lectura = { readingId?: unknown; accountId?: unknown; takenAt?: unknown; value?: number; unit?: unknown; evidence?: { legible?: unknown; hash?: unknown } };
+type CasoBloqueo = { billingBlocked?: boolean; status?: string; events?: { at?: string }[] };
+type Checks = Record<string, boolean>;
+type Resultado = { valid: boolean; reason: string | null; billingBlocked: boolean; suspicious: boolean; checks: Checks };
 
 const DEFAULT_MAX_JUMP = 1000; // m3, umbral demo de salto sospechoso
 
@@ -15,12 +23,12 @@ const DEFAULT_MAX_JUMP = 1000; // m3, umbral demo de salto sospechoso
  * @param {number} [opts.maxJump] - umbral de salto sospechoso (default 1000)
  * @returns {{valid:boolean, reason:string|null, billingBlocked:boolean, suspicious:boolean, checks:Object}}
  */
-function validateReading(reading, previous, opts = {}) {
-  const maxJump = Number.isFinite(opts.maxJump) ? opts.maxJump : DEFAULT_MAX_JUMP;
-  const checks = {};
+function validateReading(reading: Lectura | null | undefined, previous: Lectura | null, opts: { maxJump?: number } = {}): Resultado {
+  const maxJump = Number.isFinite(opts.maxJump) ? opts.maxJump as number : DEFAULT_MAX_JUMP;
+  const checks: Checks = {};
 
   // V1: valor entero >= 0
-  const v1 = Number.isInteger(reading && reading.value) && reading.value >= 0;
+  const v1 = Boolean(reading && Number.isInteger(reading.value) && reading.value! >= 0);
   checks.V1_valueIntegerNonNegative = v1;
   if (!v1) {
     return result(false, 'valor_invalido', false, false, checks);
@@ -29,7 +37,7 @@ function validateReading(reading, previous, opts = {}) {
   // V3: cero permitido solo como primera lectura de la cuenta.
   // Se evalua antes que V2: cero_posterior es mas especifico que retroceso.
   let v3 = true;
-  if (reading.value === 0 && previous && Number.isInteger(previous.value) && previous.value > 0) {
+  if (reading && reading.value === 0 && previous && Number.isInteger(previous.value) && (previous.value as number) > 0) {
     v3 = false;
   }
   checks.V3_ceroSoloPrimera = v3;
@@ -40,7 +48,7 @@ function validateReading(reading, previous, opts = {}) {
   // V2: avance (no retroceso)
   let v2 = true;
   if (previous && Number.isInteger(previous.value)) {
-    v2 = reading.value >= previous.value;
+    v2 = reading!.value! >= previous.value!;
   }
   checks.V2_noRetroceso = v2;
   if (!v2) {
@@ -53,14 +61,14 @@ function validateReading(reading, previous, opts = {}) {
   checks.V4_evidenciaLegible = v4;
 
   // V5: salto sospechoso (aviso, no error)
-  const jump = previous && Number.isInteger(previous.value) ? reading.value - previous.value : null;
+  const jump = reading && previous && Number.isInteger(previous.value) ? reading.value! - previous.value! : null;
   const v5 = !(jump !== null && jump > maxJump);
   checks.V5_saltoRazonable = v5;
 
   return result(true, null, !v4, !v5, checks);
 }
 
-function result(valid, reason, billingBlocked, suspicious, checks) {
+function result(valid: boolean, reason: string | null, billingBlocked: boolean, suspicious: boolean, checks: Checks): Resultado {
   return { valid, reason, billingBlocked, suspicious, checks };
 }
 
@@ -71,12 +79,12 @@ function result(valid, reason, billingBlocked, suspicious, checks) {
  * @param {Array} readings - lecturas de la cuenta ordenadas por takenAt
  * @param {Array} [cases] - casos de la cuenta
  */
-function isBillingBlocked(readings, cases = []) {
+function isBillingBlocked(readings: Lectura[], cases: CasoBloqueo[] = []): boolean {
   const ordered = [...(readings || [])].sort((a, b) => String(a.takenAt).localeCompare(String(b.takenAt)));
   if (ordered.length === 0) {
     return cases.some((c) => c && c.billingBlocked && c.status !== 'closed');
   }
-  const last = ordered[ordered.length - 1];
+  const last = ordered[ordered.length - 1]!;
   const lastIllegible = !(last.evidence && last.evidence.legible === true);
 
   const blockedCase = cases.find((c) => c && c.billingBlocked && c.status !== 'closed');
@@ -96,12 +104,12 @@ function isBillingBlocked(readings, cases = []) {
 }
 
 /** Valida la estructura mínima de un fixture de lectura (para tests de contrato). */
-function isReadingShapeOk(r) {
+function isReadingShapeOk(r: Lectura | null | undefined): boolean {
   return Boolean(
     r && typeof r.readingId === 'string' && /^R-\d{6}-\d{6}$/.test(r.readingId)
       && typeof r.accountId === 'string' && /^WX-\d{6}$/.test(r.accountId)
       && typeof r.takenAt === 'string'
-      && Number.isInteger(r.value) && r.value >= 0
+      && Number.isInteger(r.value) && r.value! >= 0
       && r.unit === 'm3'
       && r.evidence && typeof r.evidence.legible === 'boolean'
       && typeof r.evidence.hash === 'string'

@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
-const { crearIdentidad } = require('../lib/identidad.js');
+const { crearIdentidad } = require('../lib/identidad.ts');
 
 const CONTACTO = '+525512345678';
 const TTL = 5 * 60 * 1000;

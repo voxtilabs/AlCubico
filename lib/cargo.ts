@@ -1,5 +1,7 @@
 'use strict';
 
+export type {};
+
 /**
  * WaterX — cálculo de cargo por periodo (billing).
  * Módulo puro, sin dependencias, sin estado entre llamadas.
@@ -12,19 +14,21 @@
  */
 
 const crypto = require('crypto');
+type Lectura = { accountId?: string; takenAt: string; value: number; unit: string; evidence?: { legible?: boolean } };
+type Cargo = { ok: true; cargoId: string; consumoM3: number; monto: number; periodo: string } | { ok: false; razon: string };
 
-function periodoDe(reading) {
+function periodoDe(reading: Lectura | null | undefined): string | null {
   if (!reading || typeof reading.takenAt !== 'string') return null;
   const t = Date.parse(reading.takenAt);
   if (Number.isNaN(t)) return null;
   return reading.takenAt.slice(0, 7);
 }
 
-function stableHash(input) {
+function stableHash(input: string): string {
   return crypto.createHash('sha256').update(input, 'utf8').digest('hex');
 }
 
-function lecturaValida(reading) {
+function lecturaValida(reading: Lectura | null | undefined): boolean {
   return Boolean(
     reading
       && Number.isInteger(reading.value) && reading.value >= 0
@@ -36,18 +40,18 @@ function lecturaValida(reading) {
  * Determina si una lectura es suficiente para cobrar: estructura válida
  * (entero >=0, m3) y evidencia legible.
  */
-function cobrable(reading) {
-  if (!lecturaValida(reading)) return false;
+function cobrable(reading: Lectura | null | undefined): boolean {
+  if (!reading || !lecturaValida(reading)) return false;
   return Boolean(reading.evidence && reading.evidence.legible === true);
 }
 
-function cargoIdDe(accountId, periodo, valorAnterior, valorActual, tarifa) {
+function cargoIdDe(accountId: string | undefined, periodo: string, valorAnterior: number, valorActual: number, tarifa: number): string {
   const seed = JSON.stringify([accountId, periodo, valorAnterior, valorActual, tarifa]);
   const digits = parseInt(stableHash(seed).slice(0, 12), 16) % 1e6;
   return 'CARGO-' + periodo.replace('-', '') + '-' + String(digits).padStart(6, '0');
 }
 
-function calcularCargo(anterior, actual, tarifaPorM3) {
+function calcularCargo(anterior: Lectura | null | undefined, actual: Lectura | null | undefined, tarifaPorM3: number): Cargo {
   // Validación de tarifa: finita y no negativa.
   if (!Number.isFinite(tarifaPorM3) || tarifaPorM3 < 0) {
     return { ok: false, razon: 'tarifa_invalida' };

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Tests de la bandeja del operador (lib/bandeja.js).
+ * Tests de la bandeja del operador (lib/bandeja.ts).
  * Cubre: entrante WhatsApp/SIP sobre el mismo caso, dedupe por eventId,
  * responder con outbox (pendiente/enviado/fallido + reintento idempotente),
  * listar/detalle/metricas y el adaptador Zernio (POST correcto + zernio_error).
@@ -10,8 +10,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { crearBandeja, adaptadorZernio } = require('../lib/bandeja.js');
-const { crearCasos } = require('../lib/caso.js');
+const { crearBandeja, adaptadorZernio } = require('../lib/bandeja.ts');
+const { crearCasos } = require('../lib/caso.ts');
 
 // ---- helpers -----------------------------------------------------------
 
@@ -384,7 +384,7 @@ test('bandeja: bandeja + adaptadorZernio end-to-end con fetch fake', async () =>
 
 // --- regresion: bug de salidaId colisionando por reloj ---
 test('regresion: dos responder con el mismo texto NO pierden la segunda salida', async () => {
-  const { crearBandeja } = require('../lib/bandeja.js');
+  const { crearBandeja } = require('../lib/bandeja.ts');
   const envios = [];
   const b = crearBandeja({ envio: async (m) => { envios.push(m); return { proveedorMensajeId: 'wamid-' + envios.length }; } });
   const ent = b.entrante(waPayload({ messageId: 'rm1', text: 'hola' }));
@@ -399,7 +399,7 @@ test('regresion: dos responder con el mismo texto NO pierden la segunda salida',
 
 // ---- backoff determinista + agotado (patron IAxTi) ---------------------
 
-const { MAX_ATTEMPTS, backoffMinutos } = require('../lib/bandeja.js');
+const { MAX_ATTEMPTS, backoffMinutos } = require('../lib/bandeja.ts');
 
 test('backoff: exponencial creciente en los primeros intentos', () => {
   assert.ok(backoffMinutos(1) < backoffMinutos(2), '1 < 2');

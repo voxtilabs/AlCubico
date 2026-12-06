@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizarWhatsApp, normalizarSIP, crearDedupe } = require('../lib/canales.js');
+const { normalizarWhatsApp, normalizarSIP, crearDedupe } = require('../lib/canales.ts');
 test('canales: WhatsApp entrante produce evento canonico', () => {
   const e = normalizarWhatsApp({event:'message.inbound', data:{messageId:'m1', conversationId:'th1', from:'+580000000001', text:'no veo mi lectura', timestamp:'2026-12-02T11:00:00.000Z'}});
   assert.equal(e.canal, 'whatsapp');

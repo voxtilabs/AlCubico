@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { calcularCargo, periodoDe } = require('../lib/cargo.js');
+const { calcularCargo, periodoDe } = require('../lib/cargo.ts');
 
 function L(value, legible, id, accountId = 'WX-000001', takenAt = '2026-12-01T00:00:00.000Z') {
   return {

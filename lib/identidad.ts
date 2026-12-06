@@ -1,5 +1,7 @@
 'use strict';
 
+export type {};
+
 /**
  * WaterX — verificación de identidad por código de un solo uso (OTP).
  *
@@ -25,6 +27,9 @@
  */
 
 const crypto = require('node:crypto');
+type ErrorCode = Error & { code: string };
+type Solicitud = { hash: string; intentos: number; expiraEn: number };
+type Sesion = { contacto: unknown; expiraEn: number };
 
 const TTL_DEFAULT = 5 * 60 * 1000; // 5 minutos
 const MAX_INTENTOS_DEFAULT = 3;
@@ -32,17 +37,17 @@ const LONGITUD_DEFAULT = 6;
 const SEPARADOR = '\u0000';
 
 /** sha256 hex de un texto. */
-function sha256(texto) {
+function sha256(texto: unknown): string {
   return crypto.createHash('sha256').update(String(texto), 'utf8').digest('hex');
 }
 
 /** RNG por defecto (para uso real): criptográfico, jamás Math.random. */
-function randomCripto() {
+function randomCripto(): number {
   return crypto.randomInt(0, 1000000) / 1000000;
 }
 
 /** Genera un OTP de `n` dígitos usando `random` inyectable. */
-function generarCodigo(n, random) {
+function generarCodigo(n: number, random: () => number): string {
   let codigo = '';
   for (let i = 0; i < n; i++) {
     // random en [0,1]; se acota por si el doble devuelve exactamente 1.
@@ -62,24 +67,24 @@ function generarCodigo(n, random) {
  * @param {number}   [deps.maxIntentos]  intentos por solicitud (default 3).
  * @param {number}   [deps.longitud]     dígitos del OTP (default 6).
  */
-function crearIdentidad(deps) {
+function crearIdentidad(deps: { ahora?: () => number; random?: () => number; ttlMs?: number; maxIntentos?: number; longitud?: number } = {}) {
   const d = deps || {};
   const ahora = typeof d.ahora === 'function' ? d.ahora : Date.now;
   const random = typeof d.random === 'function' ? d.random : randomCripto;
-  const ttlMs = Number.isInteger(d.ttlMs) && d.ttlMs > 0 ? d.ttlMs : TTL_DEFAULT;
-  const maxIntentos = Number.isInteger(d.maxIntentos) && d.maxIntentos > 0
-    ? d.maxIntentos
+  const ttlMs = Number.isInteger(d.ttlMs) && (d.ttlMs as number) > 0 ? d.ttlMs as number : TTL_DEFAULT;
+  const maxIntentos = Number.isInteger(d.maxIntentos) && (d.maxIntentos as number) > 0
+    ? d.maxIntentos as number
     : MAX_INTENTOS_DEFAULT;
-  const longitud = Number.isInteger(d.longitud) && d.longitud > 0
-    ? d.longitud
+  const longitud = Number.isInteger(d.longitud) && (d.longitud as number) > 0
+    ? d.longitud as number
     : LONGITUD_DEFAULT;
 
   // contacto -> { hash, intentos, expiraEn }
-  const solicitudes = new Map();
+  const solicitudes = new Map<string, Solicitud>();
   // token -> { contacto, expiraEn }
-  const sesiones = new Map();
+  const sesiones = new Map<string, Sesion>();
 
-  function claveSolicitud(contacto) {
+  function claveSolicitud(contacto: unknown): string {
     return String(contacto);
   }
 
@@ -87,9 +92,9 @@ function crearIdentidad(deps) {
    * solicitar(contacto) -> { contacto, codigo, expiraEn }
    * Genera un OTP nuevo, guarda solo su hash y reinicia intentos.
    */
-  function solicitar(contacto) {
+  function solicitar(contacto: unknown) {
     if (contacto === undefined || contacto === null || String(contacto).trim() === '') {
-      const err = new Error('contacto es obligatorio');
+      const err = new Error('contacto es obligatorio') as ErrorCode;
       err.code = 'invalido';
       throw err;
     }
@@ -108,7 +113,7 @@ function crearIdentidad(deps) {
   }
 
   /** Comparación de tiempo constante entre el código recibido y el hash guardado. */
-  function coincide(codigo, hashGuardado) {
+  function coincide(codigo: unknown, hashGuardado: string): boolean {
     const recibido = crypto.createHash('sha256').update(String(codigo), 'utf8').digest();
     const guardado = Buffer.from(hashGuardado, 'hex');
     if (recibido.length !== guardado.length) return false;
@@ -119,7 +124,7 @@ function crearIdentidad(deps) {
    * verificar(contacto, codigo) -> { ok:true, token } | { ok:false, razon }
    * razon: 'sin_solicitud' | 'expirado' | 'intentos_agotados' | 'invalido'.
    */
-  function verificar(contacto, codigo) {
+  function verificar(contacto: unknown, codigo: unknown) {
     const clave = claveSolicitud(contacto);
     const solicitud = solicitudes.get(clave);
 
@@ -157,7 +162,7 @@ function crearIdentidad(deps) {
    * autorizado(token) -> { contacto, expiraEn } | null
    * Devuelve la sesión solo si el token existe y no expiró.
    */
-  function autorizado(token) {
+  function autorizado(token: unknown) {
     if (typeof token !== 'string' || token.length === 0) return null;
     const sesion = sesiones.get(token);
     if (!sesion) return null;
@@ -169,7 +174,7 @@ function crearIdentidad(deps) {
   }
 
   /** revocar(token): invalida la sesión. Devuelve true si existía. */
-  function revocar(token) {
+  function revocar(token: unknown): boolean {
     if (typeof token !== 'string' || token.length === 0) return false;
     return sesiones.delete(token);
   }

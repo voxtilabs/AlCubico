@@ -1,5 +1,7 @@
 'use strict';
 
+export type {};
+
 /**
  * WaterX — panel BI del administrador con MÉTRICAS PREDEFINIDAS.
  *
@@ -18,17 +20,21 @@
  * Forma de cada entrada del catálogo: { nombre, descripcion, calcular(ctx) }.
  */
 
-const { calcularCargo } = require('./cargo.js');
+const { calcularCargo } = require('./cargo.ts');
 
 // ---------------------------------------------------------------------------
 // Helpers de entrada (tolerantes: nunca lanzan por datos inyectados raros)
 // ---------------------------------------------------------------------------
 
-function esObjeto(v) {
+type Row = Record<string, any>;
+type Contexto = { deps: any; filtro: Row };
+type Metrica = { nombre: string; descripcion: string; calcular(ctx: Contexto): unknown };
+
+function esObjeto(v: unknown): v is Row {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-function esLegible(lectura) {
+function esLegible(lectura: Row | null | undefined): boolean {
   return Boolean(
     lectura
       && esObjeto(lectura.evidence)
@@ -36,16 +42,16 @@ function esLegible(lectura) {
   );
 }
 
-function normalizarFiltro(filtro) {
+function normalizarFiltro(filtro: unknown): Row {
   return esObjeto(filtro) ? filtro : {};
 }
 
-function construirCtx(deps, filtro) {
+function construirCtx(deps: any, filtro: unknown): Contexto {
   return { deps: deps || {}, filtro: normalizarFiltro(filtro) };
 }
 
 /** Tarifa CLP por m3 inyectable; sin default para no inventar montos. */
-function resolverTarifa(ctx, accountId) {
+function resolverTarifa(ctx: Contexto, accountId: string): number | undefined {
   const d = ctx.deps || {};
   if (typeof d.tarifa === 'number') return d.tarifa;
   if (typeof d.tarifaDe === 'function') {
@@ -57,16 +63,16 @@ function resolverTarifa(ctx, accountId) {
   return undefined;
 }
 
-function isTarifas(v) {
+function isTarifas(v: unknown): v is Record<string, number | undefined> {
   return esObjeto(v);
 }
 
 /** Cuentas conocidas: del filtro, de deps.cuentas, de la ingesta o de la bandeja. */
-function idsDeCuentas(ctx) {
+function idsDeCuentas(ctx: Contexto): string[] {
   const f = ctx.filtro || {};
   const d = ctx.deps || {};
-  const set = new Set();
-  const agregar = (v) => {
+  const set = new Set<string>();
+  const agregar = (v: unknown): void => {
     if (v !== undefined && v !== null && v !== '') set.add(String(v));
   };
 
@@ -99,7 +105,7 @@ function idsDeCuentas(ctx) {
 }
 
 /** Lecturas filtradas por accountId (y periodo si viene, vía takenAt). */
-function filtrarLecturas(lecturas, filtro) {
+function filtrarLecturas(lecturas: Row[], filtro: Row): Row[] {
   const f = filtro || {};
   return lecturas.filter((r) => {
     if (!r) return false;
@@ -110,7 +116,7 @@ function filtrarLecturas(lecturas, filtro) {
 }
 
 /** Todas las lecturas disponibles, sin duplicar por readingId. */
-function todasLasLecturas(ctx) {
+function todasLasLecturas(ctx: Contexto): Row[] {
   const d = ctx.deps || {};
   const f = ctx.filtro || {};
   const ing = d.ingesta;
@@ -124,8 +130,8 @@ function todasLasLecturas(ctx) {
   }
 
   const cuentas = idsDeCuentas(ctx);
-  const out = [];
-  const vistos = new Set();
+  const out: Row[] = [];
+  const vistos = new Set<string>();
 
   if (cuentas.length === 0 && typeof ing.listar === 'function') {
     // Fakes que devuelven todo al llamar sin argumento.
@@ -154,7 +160,7 @@ function todasLasLecturas(ctx) {
   return filtrarLecturas(out, f);
 }
 
-function compararPorTakenAt(a, b) {
+function compararPorTakenAt(a: Row, b: Row): number {
   const ta = a && a.takenAt ? String(a.takenAt) : '';
   const tb = b && b.takenAt ? String(b.takenAt) : '';
   if (ta < tb) return -1;
@@ -162,23 +168,23 @@ function compararPorTakenAt(a, b) {
   return 0;
 }
 
-function agruparLecturasPorCuenta(lecturas) {
-  const porCuenta = new Map();
+function agruparLecturasPorCuenta(lecturas: Row[]): Map<string, Row[]> {
+  const porCuenta = new Map<string, Row[]>();
   for (const r of lecturas) {
     if (!r || r.accountId === undefined || r.accountId === null) continue;
     const k = String(r.accountId);
     if (!porCuenta.has(k)) porCuenta.set(k, []);
-    porCuenta.get(k).push(r);
+    porCuenta.get(k)!.push(r);
   }
   return porCuenta;
 }
 
 /** Casos disponibles (casos store, o items de la bandeja), sin duplicar. */
-function todosLosCasos(ctx) {
+function todosLosCasos(ctx: Contexto): Row[] {
   const d = ctx.deps || {};
-  const out = [];
-  const vistos = new Set();
-  const push = (c) => {
+  const out: Row[] = [];
+  const vistos = new Set<string>();
+  const push = (c: Row | null | undefined): void => {
     if (!c || c.caseId === undefined || c.caseId === null) return;
     const k = String(c.caseId);
     if (vistos.has(k)) return;
@@ -210,8 +216,8 @@ function todosLosCasos(ctx) {
 }
 
 /** Canales de un caso: de events[].channel o del arreglo `canales`. */
-function canalesDeCaso(caso) {
-  const set = new Set();
+function canalesDeCaso(caso: Row): Set<string> {
+  const set = new Set<string>();
   if (caso && Array.isArray(caso.events)) {
     for (const e of caso.events) {
       if (e && e.channel !== undefined && e.channel !== null) set.add(String(e.channel));
@@ -230,7 +236,7 @@ function canalesDeCaso(caso) {
 // Cálculos de métricas
 // ---------------------------------------------------------------------------
 
-function calcularCapturasPendientesRevision(ctx) {
+function calcularCapturasPendientesRevision(ctx: Contexto): unknown {
   const lecturas = todasLasLecturas(ctx);
   let total = 0;
   for (const r of lecturas) {
@@ -239,7 +245,7 @@ function calcularCapturasPendientesRevision(ctx) {
   return total;
 }
 
-function calcularCargosEmitidos(ctx) {
+function calcularCargosEmitidos(ctx: Contexto): unknown {
   const f = ctx.filtro || {};
   const porCuenta = agruparLecturasPorCuenta(todasLasLecturas(ctx));
   let total = 0;
@@ -260,7 +266,7 @@ function calcularCargosEmitidos(ctx) {
   return total;
 }
 
-function calcularReclamosPorCanal(ctx) {
+function calcularReclamosPorCanal(ctx: Contexto): unknown {
   const casos = todosLosCasos(ctx);
   const conteo = { whatsapp: 0, sip: 0 };
   for (const caso of casos) {
@@ -271,9 +277,9 @@ function calcularReclamosPorCanal(ctx) {
   return conteo;
 }
 
-function calcularConsumoPorCuenta(ctx) {
+function calcularConsumoPorCuenta(ctx: Contexto): unknown {
   const lecturas = todasLasLecturas(ctx);
-  const acumulado = {};
+  const acumulado: Record<string, number> = {};
   for (const r of lecturas) {
     if (!r || r.accountId === undefined || r.accountId === null) continue;
     const valor = Number(r.value);
@@ -284,7 +290,7 @@ function calcularConsumoPorCuenta(ctx) {
   return acumulado;
 }
 
-function calcularSalidasPendientes(ctx) {
+function calcularSalidasPendientes(ctx: Contexto): unknown {
   const band = ctx.deps ? ctx.deps.bandeja : null;
   if (!band) return 0;
 
@@ -317,7 +323,7 @@ function calcularSalidasPendientes(ctx) {
 // Catálogo de métricas permitidas (whitelist; nada fuera de esto se calcula)
 // ---------------------------------------------------------------------------
 
-const METRICAS = [
+const METRICAS: Metrica[] = [
   {
     nombre: 'capturas_pendientes_revision',
     descripcion: 'Lecturas con evidencia no legible (pendientes de revisión).',
@@ -346,7 +352,7 @@ const METRICAS = [
 ];
 
 // Palabras clave por métrica (puntaje determinista; no se exponen en el catálogo).
-const CLAVES = {
+const CLAVES: Record<string, Record<string, number>> = {
   capturas_pendientes_revision: {
     captura: 3, capturas: 3, revision: 1, pendiente: 1, pendientes: 1,
     ilegible: 2, ilegibles: 2, foto: 1, fotos: 1, legible: 1
@@ -371,7 +377,7 @@ const CLAVES = {
 };
 
 /** Normaliza a minúsculas sin acentos y tokeniza por no-alfanumérico. */
-function normalizarTexto(texto) {
+function normalizarTexto(texto: unknown): string {
   return String(texto === undefined || texto === null ? '' : texto)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -380,12 +386,12 @@ function normalizarTexto(texto) {
     .trim();
 }
 
-function tokenizar(texto) {
+function tokenizar(texto: unknown): string[] {
   const normalizado = normalizarTexto(texto);
   return normalizado ? normalizado.split(' ') : [];
 }
 
-function puntajeDe(metricName, tokens) {
+function puntajeDe(metricName: string, tokens: string[]): number {
   const claves = CLAVES[metricName] || {};
   let puntaje = 0;
   for (const token of tokens) {
@@ -408,7 +414,7 @@ function puntajeDe(metricName, tokens) {
  * @param {number|Function|object} [deps.tarifa] tarifa CLP por m3.
  * @returns {{preguntar:Function, metricas:Function, ejecutar:Function}}
  */
-function crearBI(deps) {
+function crearBI(deps: any = {}) {
   const d = deps || {};
 
   /**
@@ -419,9 +425,9 @@ function crearBI(deps) {
    * @param {object} [filtro]
    * @returns {{metrica:string|null, filtros:object, resultado:*, fuente:string, mensaje?:string}}
    */
-  function preguntar(texto, filtro) {
+  function preguntar(texto: unknown, filtro?: unknown) {
     const filtros = normalizarFiltro(filtro);
-    let tokens = [];
+    let tokens: string[] = [];
     try {
       tokens = tokenizar(texto);
     } catch (_e) {
@@ -470,7 +476,7 @@ function crearBI(deps) {
   }
 
   /** Ejecuta una métrica por nombre; null si no existe o si falla. */
-  function ejecutar(nombre, filtro) {
+  function ejecutar(nombre: string, filtro?: unknown): unknown {
     const metrica = METRICAS.find((m) => m.nombre === nombre);
     if (!metrica) return null;
     try {

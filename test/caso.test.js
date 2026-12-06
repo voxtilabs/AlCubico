@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { crearCasos } = require('../lib/caso.js');
+const { crearCasos } = require('../lib/caso.ts');
 test('caso: abrir por WhatsApp y continuar por SIP es el MISMO caso', () => {
   const c = crearCasos();
   const a = c.abrir({accountId:'WX-1', subject:'Lectura ilegible', canal:'whatsapp', actor:'customer'});

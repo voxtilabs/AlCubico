@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { calcularCargo } = require('../lib/cargo.js');
+const { calcularCargo } = require('../lib/cargo.ts');
 
 const openapi = fs.readFileSync(path.join(__dirname, '..', 'contracts', 'openapi.yaml'), 'utf8');
 
