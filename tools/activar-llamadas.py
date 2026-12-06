@@ -25,7 +25,7 @@ with db.connect() as con:trunks=trunk_routing.available(tid,con)
 if not trunks:print(json.dumps({'error':'sin_troncal'}));sys.exit(3)
 trunk=next((t for t in trunks if 'trunk-'+t['id']==preferred),trunks[0])  # el punto SIP se llama trunk-<id>
 config=external_api.save_config(tid,aid,external_api.Config(enabled=True,trunk_id=trunk['id']))
-user=db.one("SELECT * FROM users WHERE tenant_id=? AND role='owner' ORDER BY created LIMIT 1",(tid,))
+user=db.one("SELECT * FROM users WHERE (tenant_id=? OR tenant_id IS NULL) AND role='owner' ORDER BY (tenant_id IS NOT NULL) DESC, created LIMIT 1",(tid,))
 if not user:print(json.dumps({'error':'sin_propietario'}));sys.exit(4)
 ident=db.uid();token='vx2_'+ident[:8]+'_'+secrets.token_urlsafe(32);expires=time.time()+90*86400
 db.execute('INSERT INTO agent_api_keys VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL)',(ident,aid,tid,user['id'],'WhatsApp AlCubico',hashlib.sha256(token.encode()).hexdigest(),token[:17],time.time(),expires))
@@ -45,7 +45,8 @@ def main():
         raise RuntimeError('voxia_' + str(reason or 'no_respondio'))
     issued = json.loads(result.stdout.strip().splitlines()[-1])
     if 'trunk-' + str(issued.get('trunk')) != trunk: raise RuntimeError('troncal_distinta_a_la_del_importador_' + str(issued.get('trunk')))
-    settings = {'VOXIA_CALLBACK_ENABLED': '1', 'VOXIA_API_URL': 'https://voxia.voxtilabs.cl', 'VOXIA_AGENT_ID': agent, 'VOXIA_API_KEY': issued['token']}
+    voxia_api_url = value('SIP_VOXIA_API_URL') or 'https://al3.voxtilabs.cl'
+    settings = {'VOXIA_CALLBACK_ENABLED': '1', 'VOXIA_API_URL': voxia_api_url, 'VOXIA_AGENT_ID': agent, 'VOXIA_API_KEY': issued['token']}
     text = SERVICE.read_text() if SERVICE.exists() else ''
     kept = [line for line in text.splitlines() if line.split('=', 1)[0] not in NAMES]
     fd = os.open(SERVICE.with_name('.service.env.next'), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
