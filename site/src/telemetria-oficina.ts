@@ -17,12 +17,14 @@ export type TelemetriaOficina = {
   ultimaCaptura: { fecha: string; estado: 'validada' | 'revision' } | null;
   historial: { fecha: string; litros: number | null; validas: number; revision: number }[];
   fotos: { id: string; fecha: string; estado: 'validada' | 'revision' }[];
+  fotosValidadas?: TelemetriaOficina['fotos'];
   tarifa: {
     prestador: string; comuna: string; fuente: string; periodo: 'punta' | 'no_punta';
     cargoFijoClp: number; aguaClpM3: number; alcantarilladoClpM3: number;
   } | null;
   cierreMes: {
     mes: string; consumoProyectadoLitros: number | null; montoReferencialClp: number | null;
+    montoObservadoClp?: number | null;
   };
 };
 

@@ -210,8 +210,8 @@ function OfficeContent({ data }: { data: OfficeData }) {
         </section>}
       </div>
 
-      <section className="oc-panel oc-record" aria-label="Fotos del medidor">
-        <h2>Fotos del medidor</h2>
+      <section className="oc-panel oc-record" aria-label={linked ? 'Fotos con lectura validada' : 'Fotos del medidor'}>
+        <h2>{linked ? 'Fotos con lectura validada' : 'Fotos del medidor'}</h2>
         {linked ? <AwsMeterPhotos data={meter.data} failed={meter.failed} /> : !photos.length ? <p className="oc-empty">No hay fotos registradas para este medidor.</p> : (
           <ul className="oc-photos" role="list">
             {newestFirst(photos, (item) => item.at).map((item) => <li key={item.id}>
@@ -240,8 +240,8 @@ function MeterSummary({ data, failed, retry }: ReturnType<typeof useTelemetriaOf
       <dl className="oc-meter-values">
         <div><dt>Lectura acumulada</dt><dd>{liters(data.lecturaAcumuladaLitros)}</dd></div>
         <div><dt>Consumo observado en {data.diasPeriodo} días</dt><dd>{liters(data.consumoObservadoLitros)}</dd></div>
-        <div><dt>Cobro estimado · {formatPeriod(data.cierreMes.mes)}</dt>
-          <dd>{data.cierreMes.montoReferencialClp === null ? 'Pendiente' : peso.format(data.cierreMes.montoReferencialClp)}</dd></div>
+        <div><dt>Total aproximado con lo medido · {formatPeriod(data.cierreMes.mes)}</dt>
+          <dd>{data.cierreMes.montoObservadoClp == null ? 'Sin datos' : peso.format(data.cierreMes.montoObservadoClp)}</dd></div>
       </dl>
       <p className="oc-meter-details">
         AWS OCR · {data.capturasValidas} capturas válidas · {data.capturasEnRevision} en revisión
@@ -253,9 +253,12 @@ function MeterSummary({ data, failed, retry }: ReturnType<typeof useTelemetriaOf
         {data.ultimaLectura && <div><dt>Última lectura validada</dt>
           <dd><DateLabel date={data.ultimaLectura.fecha} withTime /></dd></div>}
       </dl>}
-      <p className="oc-meter-details">{data.cierreMes.consumoProyectadoLitros === null
-        ? 'Se requieren más días con lecturas válidas para estimar el cobro del mes.'
-        : 'Consumo proyectado al cierre ' + liters(data.cierreMes.consumoProyectadoLitros) + '.'}</p>
+      <p className="oc-meter-details">
+        {data.cierreMes.montoObservadoClp != null && 'Incluye el cargo fijo mensual y los cargos del consumo medido hasta ahora. '}
+        {data.cierreMes.montoReferencialClp === null
+          ? 'El total al cierre del mes está pendiente por falta de cobertura.'
+          : 'Total proyectado al cierre ' + peso.format(data.cierreMes.montoReferencialClp) + '.'}
+      </p>
       {data.tarifa && <div className="oc-meter-tariff">
         <p><a href={data.tarifa.fuente}>{data.tarifa.prestador} · {data.tarifa.comuna}</a>
           {' · '}{data.tarifa.periodo === 'punta' ? 'Período punta' : 'Período no punta'}</p>
@@ -283,17 +286,13 @@ function MeterHistory({ data, failed }: { data: TelemetriaOficina | null; failed
 }
 
 function AwsMeterPhotos({ data, failed }: { data: TelemetriaOficina | null; failed: boolean }) {
-  if (!data?.fotos.length) return <p className="oc-empty">{data ? 'No hay fotos disponibles en AWS.'
+  const photos = (data?.fotosValidadas ?? data?.fotos ?? []).filter(photo => photo.estado === 'validada');
+  if (!photos.length) return <p className="oc-empty">{data ? 'Todavía no hay fotos con lectura validada para mostrar.'
     : failed ? 'No pudimos consultar las fotos de AWS.' : 'Consultando fotos del medidor…'}</p>;
-  const newestPhoto = Math.max(...data.fotos.map(photo => Date.parse(photo.fecha)));
-  const galleryBehind = data.ultimaCaptura && Date.parse(data.ultimaCaptura.fecha) - newestPhoto > 60_000;
-  return <>
-    {galleryBehind && <p className="oc-empty" role="status">La galería todavía no incluye la última foto que recibió AWS.</p>}
-    <ul className="oc-photos" role="list">{data.fotos.map(photo => <li key={photo.id}>
+  return <ul className="oc-photos" role="list">{photos.map(photo => <li key={photo.id}>
     <MeterPhoto at={photo.fecha} src={endpointTelemetria + '/foto/' + encodeURIComponent(photo.id) + '.jpg'}
-      detail={photo.estado === 'validada' ? 'Lectura validada' : 'Captura en revisión'} withTime />
-    </li>)}</ul>
-  </>;
+      detail="Lectura validada" withTime />
+  </li>)}</ul>;
 }
 
 function MeterPhoto({ at, src, detail, withTime }: { at: string; src: string; detail: ReactNode; withTime?: boolean }) {
