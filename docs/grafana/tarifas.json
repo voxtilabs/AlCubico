@@ -1,0 +1,35 @@
+[
+  {
+    "comuna": "Santiago",
+    "prestador": "Aguas Andinas · Grupo 1",
+    "vigente_desde": "2026-11-17",
+    "fijo_clp": "973",
+    "agua_no_punta_clp_m3": "634.75",
+    "agua_punta_clp_m3": "628.28",
+    "alcantarillado_clp_m3": "804.17",
+    "sobreconsumo_clp_m3": "1803.54",
+    "fuente": "https://www.siss.gob.cl/589/articles-4625_Andinas_G1_oct2026.pdf?ts=1796165718"
+  },
+  {
+    "comuna": "Las Condes",
+    "prestador": "Aguas Cordillera · Cordillera y Los Domínicos",
+    "vigente_desde": "2026-11-17",
+    "fijo_clp": "1310",
+    "agua_no_punta_clp_m3": "894.30",
+    "agua_punta_clp_m3": "888.45",
+    "alcantarillado_clp_m3": "655.38",
+    "sobreconsumo_clp_m3": "1359.67",
+    "fuente": "https://www.siss.gob.cl/589/articles-6188_Cordillera_oct2026.pdf?ts=1796166101"
+  },
+  {
+    "comuna": "Maipú",
+    "prestador": "SMAPA · sector interconectado",
+    "vigente_desde": "2026-11-18",
+    "fijo_clp": "1486",
+    "agua_no_punta_clp_m3": "488.92",
+    "agua_punta_clp_m3": "488.92",
+    "alcantarillado_clp_m3": "628.44",
+    "sobreconsumo_clp_m3": "1022.36",
+    "fuente": "https://www.siss.gob.cl/589/articles-4660_Smapa_Int_oct2026.pdf?ts=1796165411"
+  }
+]

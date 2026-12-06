@@ -1,0 +1,13 @@
+# Telemetría del piloto de AlCubico
+
+La cuenta `WX-000001` consulta el medidor `al3-meter-01` en AWS Ohio. El servicio local responde en el puerto 3101 y usa `AL3_TELEMETRIA_AWS_URL` para consultar el lector de 30 días. Las credenciales `telemetria-token` y `lector-token` las entrega systemd. `AL3_PORTAL_AUTH_PORT` corresponde al puerto local del servidor de acceso que atiende el portal activo.
+
+El proxy publica `/demo-alcubico/api/telemetria` y `/demo-alcubico/api/telemetria/foto/` hacia `/api/telemetria/cliente` y `/api/telemetria/cliente/foto/`, respectivamente. La cookie se verifica contra `/api/auth/me` antes de enviar el diario o una foto. El número de cliente del piloto y las referencias a fotos solo se incluyen en esa vista.
+
+## Evidencia privada de S3
+
+El lector de AWS mantiene sus rutas `/summary`, `/daily` y `/captures`. Después de verificar su token de origen, su adaptador HTTP llama `evidencia_s3.read_photo(event, json_response)`. Si la función devuelve un resultado, el adaptador lo envía directamente. Empaqueta el módulo con el lector y configura `AL3_EVIDENCE_BUCKET` con el bucket de originales. El rol requiere `s3:GetObject` sobre `original/al3-meter-01/*.jpg` en ese bucket. La foto se sirve por el portal y el bucket conserva el acceso privado.
+
+Cuando el lector carece de permiso para consultar S3, `AL3_EVIDENCE_LOCAL_DIR` permite exhibir copias ya descargadas desde AWS IoT en una carpeta privada del servidor. El servicio usa `fotos.json` con hasta seis entradas de `id`, `fecha` ISO y `estado`, junto al JPEG `<id>.jpg`. La colección requiere actualización explícita mientras se usa esa opción.
+
+Voxia recibe el resumen por `POST /api/telemetria/canales`, con el token de servicio y el identificador autorizado en `AL3_TELEMETRIA_VOXIA_TENANT`. La consulta de compatibilidad de la demo por `/api/ingesta?accountId=WX-000001` se limita al resumen.

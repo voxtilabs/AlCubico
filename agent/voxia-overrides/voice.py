@@ -24,6 +24,14 @@ from .audio_input import AudioInput
 from .intro_draft import IntroDraft
 from .call_events import CallEvents
 
+AL3_TELEMETRY_LOOKUP = 'https://al3.voxtilabs.cl/api/telemetria/canales'
+
+def al3_demo_account(turn):
+    return bool(
+        re.fullmatch(r'(?:cuenta\s+)?(?:01|uno|cero uno)[.!?]?', turn.strip(), re.I)
+        or re.search(r'(?<![\w-])(?:WX-000001|000001)(?![\w-])', turn, re.I)
+    )
+
 def endpoint_ms(duration_ms, transcript='', noise=0):
     """Acoustic duration + lexical completion, with comfortable pause room for dictation."""
     text=transcript.lower().strip()
@@ -1547,6 +1555,12 @@ class Conversation:
                 self.event('TURN_COMPLETE',self.metrics)
                 return
             selected_integrations=[] if self.agent.get('margarita_v3') else await asyncio.to_thread(integrations.select,self.call['tenant_id'],text)
+            if not self.agent.get('margarita_v3') and al3_demo_account(text):
+                crm_integrations = await asyncio.to_thread(integrations.select, self.call['tenant_id'], 'cliente')
+                selected_integrations.extend(
+                    integration for integration in crm_integrations
+                    if integration['url'] == AL3_TELEMETRY_LOOKUP and integration not in selected_integrations
+                )
             for integration in selected_integrations:
                 self.keyboard_operation(integration['kind']+'_lookup')
                 try:

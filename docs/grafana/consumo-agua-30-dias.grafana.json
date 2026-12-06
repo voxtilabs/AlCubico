@@ -1,0 +1,758 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_CLOUDWATCH",
+      "label": "CloudWatch",
+      "type": "datasource",
+      "pluginId": "cloudwatch",
+      "pluginName": "CloudWatch"
+    }
+  ],
+  "uid": "entel5g-agua-30d",
+  "title": "Consumo de agua · 30 días",
+  "timezone": "America/Santiago",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "5m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "tags": [
+    "agua",
+    "ocr",
+    "al3"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Cuenta y periodo",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Cliente de demostración $cliente · Medidor `al3-meter-01`**\n\nVentana inicial de 30 días. Las lecturas aceptadas por OCR se expresan en m³."
+      }
+    },
+    {
+      "id": 2,
+      "title": "Última lectura OCR",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "reading",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Maximum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": false
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m³",
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Consumo observado",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 3,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "reading",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Maximum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "B",
+          "id": "minimum",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Minimum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "C",
+          "id": "samples",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "SampleCount",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "D",
+          "id": "result",
+          "region": "us-east-2",
+          "expression": "IF(TIME_SERIES(SUM(samples)) > 1,TIME_SERIES(MAX(reading)-MIN(minimum)))",
+          "label": "Consumo observado",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "hide": false
+        }
+      ],
+      "description": "Diferencia entre las lecturas acumuladas de la ventana seleccionada. Requiere dos fechas con datos.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m³",
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Confianza OCR",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 3,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "confidence",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "OcrConfidence",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Average",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": false
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Historial de lecturas OCR",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "reading",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Maximum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m³",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Estimación · Santiago",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "reading",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Maximum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "B",
+          "id": "minimum",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Minimum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "C",
+          "id": "samples",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "SampleCount",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "D",
+          "id": "result",
+          "region": "us-east-2",
+          "expression": "IF(TIME_SERIES(SUM(samples)) > 1,IF(${temporada:raw}==1,973+(TIME_SERIES(MAX(reading)-MIN(minimum)))*(628.28+804.17)+IF((TIME_SERIES(MAX(reading)-MIN(minimum)))>30,((TIME_SERIES(MAX(reading)-MIN(minimum)))-30)*(1803.54-628.28),0),973+(TIME_SERIES(MAX(reading)-MIN(minimum)))*(634.75+804.17)))",
+          "label": "Santiago",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "hide": false
+        }
+      ],
+      "description": "Aguas Andinas · Grupo 1, según las tarifas vigentes a partir del 2026-11-17.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyCLP",
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Estimación · Las Condes",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "reading",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Maximum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "B",
+          "id": "minimum",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Minimum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "C",
+          "id": "samples",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "SampleCount",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "D",
+          "id": "result",
+          "region": "us-east-2",
+          "expression": "IF(TIME_SERIES(SUM(samples)) > 1,IF(${temporada:raw}==1,1310+(TIME_SERIES(MAX(reading)-MIN(minimum)))*(888.45+655.38)+IF((TIME_SERIES(MAX(reading)-MIN(minimum)))>30,((TIME_SERIES(MAX(reading)-MIN(minimum)))-30)*(1359.67-888.45),0),1310+(TIME_SERIES(MAX(reading)-MIN(minimum)))*(894.30+655.38)))",
+          "label": "Las Condes",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "hide": false
+        }
+      ],
+      "description": "Aguas Cordillera · Cordillera y Los Domínicos, según las tarifas vigentes a partir del 2026-11-17.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyCLP",
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Estimación · Maipú",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${DS_CLOUDWATCH}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "A",
+          "id": "reading",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Maximum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "B",
+          "id": "minimum",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "Minimum",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "C",
+          "id": "samples",
+          "region": "us-east-2",
+          "namespace": "AL3/Agua",
+          "metricName": "ReadingM3",
+          "dimensions": {
+            "Meter": "al3-meter-01"
+          },
+          "matchExact": true,
+          "period": "3600",
+          "statistic": "SampleCount",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${DS_CLOUDWATCH}"
+          },
+          "refId": "D",
+          "id": "result",
+          "region": "us-east-2",
+          "expression": "IF(TIME_SERIES(SUM(samples)) > 1,IF(${temporada:raw}==1,1486+(TIME_SERIES(MAX(reading)-MIN(minimum)))*(488.92+628.44)+IF((TIME_SERIES(MAX(reading)-MIN(minimum)))>30,((TIME_SERIES(MAX(reading)-MIN(minimum)))-30)*(1022.36-488.92),0),1486+(TIME_SERIES(MAX(reading)-MIN(minimum)))*(488.92+628.44)))",
+          "label": "Maipú",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "hide": false
+        }
+      ],
+      "description": "SMAPA · sector interconectado, según las tarifas vigentes a partir del 2026-11-18.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyCLP",
+          "noValue": "Sin datos",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Tarifas por comuna y sector",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 8
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "| Comuna y sector | Cargo fijo CLP | Agua no punta CLP/m³ | Agua punta CLP/m³ | Alcantarillado CLP/m³ | Sobreconsumo CLP/m³ |\n|:--|--:|--:|--:|--:|--:|\n| [Santiago · Aguas Andinas · Grupo 1](https://www.siss.gob.cl/589/articles-4625_Andinas_G1_oct2026.pdf?ts=1796165718) | 973,00 | 634,75 | 628,28 | 804,17 | 1.803,54 |\n| [Las Condes · Aguas Cordillera · Cordillera y Los Domínicos](https://www.siss.gob.cl/589/articles-6188_Cordillera_oct2026.pdf?ts=1796166101) | 1.310,00 | 894,30 | 888,45 | 655,38 | 1.359,67 |\n| [Maipú · SMAPA · sector interconectado](https://www.siss.gob.cl/589/articles-4660_Smapa_Int_oct2026.pdf?ts=1796165411) | 1.486,00 | 488,92 | 488,92 | 628,44 | 1.022,36 |\n\nEstimación residencial con agua potable y alcantarillado. En punta se aplica un umbral de referencia de 30 m³. Consulta el prestador y sector en la boleta. [Tarifas vigentes de la SISS](https://www.siss.gob.cl/589/w3-propertyvalue-9034.html)."
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "cliente",
+        "label": "Cliente demo",
+        "type": "constant",
+        "hide": 2,
+        "query": "90571234",
+        "current": {
+          "text": "90571234",
+          "value": "90571234"
+        }
+      },
+      {
+        "name": "temporada",
+        "label": "Temporada",
+        "type": "custom",
+        "query": "Punta : 1,No punta : 0",
+        "current": {
+          "text": "Punta",
+          "value": "1",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "Punta",
+            "value": "1",
+            "selected": true
+          },
+          {
+            "text": "No punta",
+            "value": "0",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  }
+}

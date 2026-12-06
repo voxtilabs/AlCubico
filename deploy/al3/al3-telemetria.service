@@ -1,0 +1,21 @@
+[Unit]
+Description=AlCubico - lectura de telemetria para web y agentes
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/al3-telemetria
+ExecStart=/usr/bin/node /opt/al3-telemetria/lib/telemetria-http.ts
+EnvironmentFile=/etc/al3-telemetria/source.conf
+LoadCredentialEncrypted=lector-token:/etc/credstore.encrypted/al3-lector-token.cred
+LoadCredentialEncrypted=telemetria-token:/etc/credstore.encrypted/al3-telemetria-token.cred
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

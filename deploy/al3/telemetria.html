@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telemetría del medidor · AL3</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/telemetria.js" defer></script>
+</head>
+<body>
+  <header><a href="/">Volver a la bandeja AL3</a></header>
+  <main>
+    <h1>Medidor de la cuenta WX-000001</h1>
+    <p id="telemetria-estado" role="status">Consultando AWS…</p>
+    <dl id="telemetria-datos" hidden>
+      <dt>Última lectura acumulada</dt>
+      <dd id="telemetria-lectura"></dd>
+      <dt>Consumo observado en 30 días</dt>
+      <dd id="telemetria-consumo"></dd>
+      <dt>Días con cobertura</dt>
+      <dd id="telemetria-cobertura"></dd>
+      <dt>Capturas en revisión</dt>
+      <dd id="telemetria-revision"></dd>
+    </dl>
+    <p><a href="https://g-4413cc286c.grafana-workspace.us-east-2.amazonaws.com/">Abrir Grafana</a></p>
+  </main>
+</body>
+</html>

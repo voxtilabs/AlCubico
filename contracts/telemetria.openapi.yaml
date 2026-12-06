@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: AlCubico - contexto de telemetría
+  version: 1.0.0
+paths:
+  /demo-alcubico/api/telemetria:
+    get:
+      operationId: consultar_telemetria_cliente
+      summary: Lee la telemetría de la cuenta vinculada a la sesión de cliente
+      security:
+        - SesionDemo: []
+      responses:
+        '200': { description: Lectura, tarifa, diario de 30 días y referencias a fotos recientes }
+        '401': { description: Sesión requerida }
+        '403': { description: Cuenta o rol sin acceso al medidor }
+        '502': { description: Telemetría no disponible }
+  /demo-alcubico/api/telemetria/foto/{captura}.jpg:
+    get:
+      operationId: descargar_evidencia_cliente
+      security:
+        - SesionDemo: []
+      parameters:
+        - name: captura
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{32}$' }
+      responses:
+        '200':
+          description: JPEG original del medidor vinculado
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '401': { description: Sesión requerida }
+        '403': { description: Cuenta o rol sin acceso al medidor }
+        '404': { description: Foto no disponible }
+        '502': { description: El archivo de AWS no respondió }
+  /api/telemetria/estado:
+    get:
+      operationId: estado_telemetria
+      responses:
+        '200':
+          description: Estado de configuración de la conexión AWS
+  /api/telemetria/contexto/{accountId}:
+    get:
+      operationId: consultar_telemetria
+      summary: Lee el consumo y el estado OCR para la cuenta vinculada
+      security:
+        - TokenAgente: []
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^WX-[0-9]{6}$'
+      responses:
+        '200':
+          description: Contexto de consumo observado durante 30 días
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cuenta, fuente, estado, lecturaAcumuladaM3, consumoObservadoM3, diasPeriodo, diasConCobertura, capturasValidas, capturasEnRevision]
+                properties:
+                  cuenta:
+                    type: object
+                    required: [id, numeroCliente, medidor, comuna]
+                    properties:
+                      id: { type: string }
+                      numeroCliente: { type: string }
+                      medidor: { type: string }
+                      comuna: { type: string }
+                  fuente: { const: aws-ocr }
+                  estado: { enum: [con_lectura, en_revision, sin_lecturas] }
+                  lecturaAcumuladaM3: { type: [number, 'null'] }
+                  consumoObservadoM3: { type: [number, 'null'] }
+                  diasPeriodo: { const: 30 }
+                  diasConCobertura: { type: integer, minimum: 0, maximum: 30 }
+                  capturasValidas: { type: integer, minimum: 0 }
+                  capturasEnRevision: { type: integer, minimum: 0 }
+        '401': { description: Credencial del agente inválida }
+        '404': { description: La cuenta no tiene un medidor vinculado }
+        '502': { description: El lector AWS no devolvió un resumen válido }
+        '503': { description: Conexión AWS pendiente }
+components:
+  securitySchemes:
+    SesionDemo:
+      type: apiKey
+      in: cookie
+      name: __Secure-alcubico_demo_sid
+    TokenAgente:
+      type: http
+      scheme: bearer
