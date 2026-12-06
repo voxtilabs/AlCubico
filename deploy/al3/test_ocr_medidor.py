@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 
 from ocr_medidor import lectura_coincidente, lectura_segmentada
-from ocr_segmentado import ANCLAS, alinear_ruedas
+from ocr_segmentado import ANCLAS, MARCAS_ESFERA, alinear_ruedas, reencuadrar_esfera
 
 
 def word(text, top, score, angle=0):
@@ -79,6 +79,22 @@ class LecturaSegmentadaTest(unittest.TestCase):
 
     def test_rechaza_si_no_se_ve_el_marco(self):
         self.assertIsNone(alinear_ruedas(Image.new('RGB', (1600, 1200), 'black')))
+
+    def test_recupera_fila_desplazada_comparando_marcas_fuera_del_contador(self):
+        with Image.open(Path(__file__).with_name('marcas_esfera_al3.png')) as anchors:
+            photo = Image.new('RGB', (1600, 1200), (70, 70, 70))
+            row = 0
+            for x, y, width, height in MARCAS_ESFERA:
+                mark = anchors.crop((0, row, width, row + height)).resize((2 * width, 2 * height))
+                photo.paste(mark, (2 * x + 118, 2 * y - 28))
+                row += height
+        photo.paste((255, 0, 120), (368, 192, 388, 212))
+        aligned = reencuadrar_esfera(photo)
+        self.assertIsNotNone(aligned)
+        self.assertEqual(aligned.getpixel((260, 230)), (255, 0, 120))
+
+    def test_rechaza_reencuadre_sin_marcas_fijas(self):
+        self.assertIsNone(reencuadrar_esfera(Image.new('RGB', (1600, 1200), 'black')))
 
 
 if __name__ == '__main__':

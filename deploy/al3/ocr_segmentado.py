@@ -14,6 +14,8 @@ from ocr_medidor import GLYPHS, WIDE, documento_medidor, rectificar
 ALTO_PANEL = 190
 ANCLAS = ((390, 452, 136, 100), (1080, 477, 180, 135), (1260, 427, 170, 108))
 RADIO_BUSQUEDA = 30
+MARCAS_ESFERA = ((207, 254, 208, 190), (570, 348, 119, 142), (260, 478, 155, 73), (49, 344, 63, 122))
+RADIO_ESFERA = 93
 
 
 def alinear_ruedas(image):
@@ -88,18 +90,65 @@ def aislar_tinta(wide, index, mode, offset):
     return Image.fromarray(255 - ink)
 
 
+def reencuadrar_esfera(image):
+    """Restore the pilot pose using fixed dial features below the number wheels."""
+    rgb = np.asarray(image)
+    gray = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (800, 600), interpolation=cv2.INTER_AREA)
+    gray = cv2.GaussianBlur(gray, (7, 7), 1.5)
+    with Image.open(Path(__file__).with_name('marcas_esfera_al3.png')) as reference:
+        atlas = np.asarray(reference)
+    expected, found = [], []
+    row = 0
+    margin = RADIO_ESFERA
+    for x, y, width, height in MARCAS_ESFERA:
+        tile = atlas[row:row + height, :width]
+        row += height
+        left, top = max(0, x - margin), max(0, y - margin)
+        search = gray[top:y + height + margin, left:x + width + margin]
+        _, score, _, (dx, dy) = cv2.minMaxLoc(cv2.matchTemplate(search, tile, cv2.TM_CCOEFF_NORMED))
+        if score >= .90:
+            expected.append((2 * x + width, 2 * y + height))
+            found.append((2 * (left + dx) + width, 2 * (top + dy) + height))
+    if len(expected) < 3:
+        return None
+    matrix, inliers = cv2.estimateAffinePartial2D(np.float32(expected), np.float32(found),
+                                                  method=cv2.RANSAC, ransacReprojThreshold=5)
+    if matrix is None or np.count_nonzero(inliers) < 3:
+        return None
+    scale = np.hypot(matrix[0, 0], matrix[0, 1])
+    if not .96 <= scale <= 1.04 or abs(matrix[0, 1]) > .035:
+        return None
+    # Only use a corrected crop if its six glyphs lie inside the original image.
+    panel = np.float32([(28, 150), (1255, 218), (1255, 474), (28, 388)])
+    corners = cv2.transform(panel[None, :, :], matrix)[0]
+    if np.any(corners < 0) or np.any(corners >= image.size):
+        return None
+    aligned = cv2.warpAffine(rgb, matrix, image.size, flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
+                             borderMode=cv2.BORDER_REPLICATE)
+    return Image.fromarray(aligned)
+
+
 def documento_medidor_segmentado(jpeg):
     profile = documento_medidor(jpeg)
     if profile is None:
         return None
     baseline, _ = profile
-    with Image.open(BytesIO(baseline)) as image:
-        context = image.convert('RGB')
     with Image.open(BytesIO(jpeg)) as image:
         upright = ImageOps.exif_transpose(image).convert('RGB').transpose(Image.Transpose.ROTATE_180)
     offset = alinear_ruedas(upright)
     if offset is None:
-        return baseline, []
+        upright = reencuadrar_esfera(upright)
+        if upright is None:
+            return baseline, []
+        with BytesIO() as buffer:
+            upright.transpose(Image.Transpose.ROTATE_180).save(buffer, 'JPEG', quality=96)
+            aligned_jpeg = buffer.getvalue()
+        baseline, _ = documento_medidor(aligned_jpeg)
+        with Image.open(BytesIO(aligned_jpeg)) as image:
+            upright = image.convert('RGB').transpose(Image.Transpose.ROTATE_180)
+        offset = 22, 9
+    with Image.open(BytesIO(baseline)) as image:
+        context = image.convert('RGB')
     wide = rectificar(upright, WIDE)
     page = Image.new('RGB', (context.width, context.height + 6 * ALTO_PANEL), 'white')
     page.paste(context, (0, 0))
