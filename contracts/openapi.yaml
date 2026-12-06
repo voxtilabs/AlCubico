@@ -1,0 +1,564 @@
+openapi: 3.1.0
+info:
+  title: WaterX API
+  version: 1.0.0
+  description: Demo de lectura de medidores de agua (API v1). Datos sintéticos.
+servers:
+  - url: http://10.10.20.121:8081
+    description: Demo local
+tags:
+  - name: accounts
+    description: Cuentas de servicio
+  - name: readings
+    description: Lecturas de medidor
+  - name: cases
+    description: Casos de atencion
+  - name: billing
+    description: Cargos por periodo
+paths:
+  /v1/cuentas/{accountId}:
+    get:
+      tags:
+        - accounts
+      summary: Obtener cuenta
+      operationId: getAccount
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          description: Identificador de cuenta
+          schema:
+            type: string
+            pattern: '^WX-[0-9]{6}$'
+            example: WX-000001
+      responses:
+        '200':
+          description: Cuenta encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                accountId: WX-000001
+                name: Cuenta Demo Norte
+                serviceAddress: Av. Ejemplo 123, Col. Demo
+                tariff: TR-DEMO-01
+        '404':
+          description: Cuenta no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: Cuenta no encontrada
+                details:
+                  accountId: WX-000001
+  /v1/cuentas/{accountId}/lecturas:
+    get:
+      tags:
+        - readings
+      summary: Listar lecturas de una cuenta
+      operationId: listReadings
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          description: Identificador de cuenta
+          schema:
+            type: string
+            pattern: '^WX-[0-9]{6}$'
+            example: WX-000001
+      responses:
+        '200':
+          description: Lecturas encontradas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reading'
+              example:
+                - readingId: R-202612-000001
+                  accountId: WX-000001
+                  takenAt: '2026-12-15T08:30:00Z'
+                  value: 12
+                  unit: m3
+                  evidence:
+                    type: photo
+                    legible: true
+                    hash: 'sha256:demo-hash-000001'
+  /v1/lecturas:
+    post:
+      tags:
+        - readings
+      summary: Crear lectura
+      operationId: createReading
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadingCreate'
+            example:
+              accountId: WX-000001
+              captureId: CAP-202612-000001
+              value: 12
+              unit: m3
+              evidence:
+                type: photo
+                legible: true
+                hash: 'sha256:demo-hash-000001'
+      responses:
+        '201':
+          description: Lectura creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reading'
+              example:
+                readingId: R-202612-000001
+                accountId: WX-000001
+                takenAt: '2026-12-15T08:30:00Z'
+                value: 12
+                unit: m3
+                evidence:
+                  type: photo
+                  legible: true
+                  hash: 'sha256:demo-hash-000001'
+        '409':
+          description: Conflicto por (accountId, captureId) repetido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: READING_CONFLICT
+                message: accountId/captureId duplicado
+                details:
+                  accountId: WX-000001
+                  captureId: CAP-202612-000001
+  /v1/casos/{caseId}:
+    get:
+      tags:
+        - cases
+      summary: Obtener caso
+      operationId: getCase
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          description: Identificador de caso
+          schema:
+            type: string
+            pattern: '^C-[0-9]{6}-[0-9]{6}$'
+            example: C-202612-000001
+      responses:
+        '200':
+          description: Caso encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+              example:
+                caseId: C-202612-000001
+                accountId: WX-000001
+                subject: Lectura ilegible
+                status: open
+                billingBlocked: true
+                events:
+                  - at: '2026-12-15T09:00:00Z'
+                    channel: whatsapp
+                    actor: operario-demo-01
+                    kind: note
+                    note: Cliente reporta lectura ilegible
+  /v1/casos/{caseId}/eventos:
+    post:
+      tags:
+        - cases
+      summary: Agregar evento a un caso
+      operationId: addCaseEvent
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          description: Identificador de caso
+          schema:
+            type: string
+            pattern: '^C-[0-9]{6}-[0-9]{6}$'
+            example: C-202612-000001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreate'
+            example:
+              channel: web
+              actor: operario-demo-01
+              kind: note
+              note: Evento de demostracion
+      responses:
+        '201':
+          description: Evento creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+              example:
+                at: '2026-12-15T09:05:00Z'
+                channel: web
+                actor: operario-demo-01
+                kind: note
+                note: Evento de demostracion
+        '202':
+          description: Evento aceptado para procesamiento asincrono
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventAccepted'
+              example:
+                caseId: C-202612-000001
+                status: accepted
+                event:
+                  at: '2026-12-15T09:05:00Z'
+                  channel: web
+                  actor: operario-demo-01
+                  kind: note
+                  note: Evento de demostracion
+        '401':
+          description: Identidad no verificada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: UNAUTHORIZED
+                message: Identidad no verificada
+  /v1/cuentas/{accountId}/cargo:
+    get:
+      tags:
+        - billing
+      summary: Obtener cargo por periodo
+      operationId: getCargo
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          description: Identificador de cuenta
+          schema:
+            type: string
+            pattern: '^WX-[0-9]{6}$'
+            example: WX-000001
+        - name: periodo
+          in: query
+          required: true
+          description: Periodo en formato YYYY-MM
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+            example: '2026-12'
+      responses:
+        '200':
+          description: Cargo calculado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+              example:
+                periodo: '2026-12'
+                consumoM3: 12
+                monto: 125000
+                cargoId: CARGO-202612-000001
+        '409':
+          description: Lectura ilegible requiere revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargoConflict'
+              example:
+                reason: revision
+                periodo: '2026-12'
+                accountId: WX-000001
+                message: Hay lecturas ilegibles en el periodo
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+        - accountId
+        - name
+        - serviceAddress
+        - tariff
+      properties:
+        accountId:
+          type: string
+          pattern: '^WX-[0-9]{6}$'
+          example: WX-000001
+        name:
+          type: string
+          example: Cuenta Demo Norte
+        serviceAddress:
+          type: string
+          example: Av. Ejemplo 123, Col. Demo
+        tariff:
+          type: string
+          example: TR-DEMO-01
+    Reading:
+      type: object
+      required:
+        - readingId
+        - accountId
+        - takenAt
+        - value
+        - unit
+        - evidence
+      properties:
+        readingId:
+          type: string
+          pattern: '^R-[0-9]{6}-[0-9]{6}$'
+          example: R-202612-000001
+        accountId:
+          type: string
+          pattern: '^WX-[0-9]{6}$'
+          example: WX-000001
+        takenAt:
+          type: string
+          format: date-time
+          example: '2026-12-15T08:30:00Z'
+        value:
+          type: integer
+          minimum: 0
+          example: 12
+        unit:
+          type: string
+          enum:
+            - m3
+          example: m3
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+    ReadingCreate:
+      type: object
+      required:
+        - accountId
+        - captureId
+        - value
+        - unit
+        - evidence
+      properties:
+        accountId:
+          type: string
+          pattern: '^WX-[0-9]{6}$'
+          example: WX-000001
+        captureId:
+          type: string
+          description: Clave de captura/idempotencia usada para detectar duplicados
+          example: CAP-202612-000001
+        value:
+          type: integer
+          minimum: 0
+          example: 12
+        unit:
+          type: string
+          enum:
+            - m3
+          example: m3
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+    Evidence:
+      type: object
+      required:
+        - type
+        - legible
+        - hash
+      properties:
+        type:
+          type: string
+          enum:
+            - photo
+          example: photo
+        legible:
+          type: boolean
+          example: true
+        hash:
+          type: string
+          example: 'sha256:demo-hash-000001'
+    Caso:
+      type: object
+      required:
+        - caseId
+        - accountId
+        - subject
+        - status
+        - billingBlocked
+        - events
+      properties:
+        caseId:
+          type: string
+          pattern: '^C-[0-9]{6}-[0-9]{6}$'
+          example: C-202612-000001
+        accountId:
+          type: string
+          pattern: '^WX-[0-9]{6}$'
+          example: WX-000001
+        subject:
+          type: string
+          example: Lectura ilegible
+        status:
+          type: string
+          enum:
+            - open
+            - in_progress
+            - closed
+          example: open
+        billingBlocked:
+          type: boolean
+          example: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+    Event:
+      type: object
+      required:
+        - at
+        - channel
+        - actor
+        - kind
+        - note
+      properties:
+        at:
+          type: string
+          format: date-time
+          example: '2026-12-15T09:05:00Z'
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - sip
+            - web
+            - internal
+          example: web
+        actor:
+          type: string
+          example: operario-demo-01
+        kind:
+          type: string
+          example: note
+        note:
+          type: string
+          example: Evento de demostracion
+    EventCreate:
+      type: object
+      required:
+        - channel
+        - actor
+        - kind
+        - note
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: Opcional; se genera si se omite
+          example: '2026-12-15T09:05:00Z'
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - sip
+            - web
+            - internal
+          example: web
+        actor:
+          type: string
+          example: operario-demo-01
+        kind:
+          type: string
+          example: note
+        note:
+          type: string
+          example: Evento de demostracion
+    EventAccepted:
+      type: object
+      required:
+        - caseId
+        - status
+        - event
+      properties:
+        caseId:
+          type: string
+          pattern: '^C-[0-9]{6}-[0-9]{6}$'
+          example: C-202612-000001
+        status:
+          type: string
+          enum:
+            - accepted
+          example: accepted
+        event:
+          $ref: '#/components/schemas/Event'
+    Cargo:
+      type: object
+      description: Montos en CLP enteros
+      required:
+        - periodo
+        - consumoM3
+        - monto
+        - cargoId
+      properties:
+        periodo:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}$'
+          example: '2026-12'
+        consumoM3:
+          type: integer
+          minimum: 0
+          example: 12
+        monto:
+          type: integer
+          minimum: 0
+          description: CLP enteros
+          example: 125000
+        cargoId:
+          type: string
+          example: CARGO-202612-000001
+    CargoConflict:
+      type: object
+      required:
+        - reason
+        - periodo
+        - accountId
+        - message
+      properties:
+        reason:
+          type: string
+          enum:
+            - revision
+          example: revision
+        periodo:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}$'
+          example: '2026-12'
+        accountId:
+          type: string
+          pattern: '^WX-[0-9]{6}$'
+          example: WX-000001
+        message:
+          type: string
+          example: Hay lecturas ilegibles en el periodo
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: NOT_FOUND
+        message:
+          type: string
+          example: Cuenta no encontrada
+        details:
+          type: object
+          additionalProperties: true
+          example:
+            accountId: WX-000001

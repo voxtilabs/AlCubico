@@ -1,0 +1,107 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "consultar_lectura",
+      "description": "Devuelve la última lectura y su evidencia de una cuenta. No estima ni inventa montos, consumos ni fechas si no están disponibles.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "Identificador de la cuenta a consultar."
+          }
+        },
+        "required": [
+          "accountId"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "consultar_cargo",
+      "description": "Devuelve el consumo y el monto de un periodo. Si no hay información disponible, lo indica y no estima ni inventa montos.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "Identificador de la cuenta a consultar."
+          },
+          "periodo": {
+            "type": "string",
+            "description": "Periodo en formato YYYY-MM."
+          }
+        },
+        "required": [
+          "accountId",
+          "periodo"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "abrir_caso",
+      "description": "Abre un reclamo sobre una cuenta. No modifica lecturas, cargos ni montos, y no inventa datos de la cuenta.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "Identificador de la cuenta sobre la que se abre el reclamo."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Motivo o asunto del reclamo."
+          },
+          "canal": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "sip"
+            ],
+            "description": "Canal por el que se registra el reclamo."
+          }
+        },
+        "required": [
+          "accountId",
+          "subject",
+          "canal"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "agregar_nota",
+      "description": "Agrega una nota a un caso existente. No crea casos ni modifica montos, lecturas o cargos.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "description": "Identificador del caso existente."
+          },
+          "nota": {
+            "type": "string",
+            "description": "Texto de la nota a agregar."
+          },
+          "canal": {
+            "type": "string",
+            "description": "Canal asociado a la nota."
+          }
+        },
+        "required": [
+          "caseId",
+          "nota",
+          "canal"
+        ]
+      }
+    }
+  }
+]
