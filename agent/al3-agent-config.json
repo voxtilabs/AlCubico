@@ -4,7 +4,7 @@
     "agent_id": "agent_2301m94s9x7cf5js06zrhskzz2wp",
     "voice_id": "SPPCg7z5uiSdY6Iwyb6p",
     "voice_name": "AL3 - Luna Latina",
-    "tts_model_id": "eleven_flash_v2_5",
+    "tts_model_id": "eleven_turbo_v2_5",
     "asr_provider": "scribe_v3_live",
     "llm_model": "deepseek-v41-flash",
     "language": "es",
@@ -26,5 +26,6 @@
     }
   ],
   "caller_first": true,
-  "keyboard_sound": false
+  "keyboard_sound": false,
+  "barge_in_confirmation_frames_playback": 14
 }

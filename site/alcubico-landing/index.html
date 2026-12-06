@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f8f5">
+  <meta name="description" content="ALcubico conecta la lectura de medidores de agua con WhatsApp, llamadas y el portal del cliente. Conoce el prototipo de VoxTi Labs.">
+  <title>ALcubico · Lecturas de agua con respaldo</title>
+  <link rel="icon" href="assets/marca-orilla.png" type="image/png">
+  <link rel="stylesheet" href="styles.css?v=20261206b">
+  <script src="landing.js?v=20261206b" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="camera" viewBox="0 0 24 24"><path d="M14.7 4H9.3L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><path d="M21 16.4v3.2a2 2 0 0 1-2.2 2 19 19 0 0 1-8.2-2.9 19 19 0 0 1-5.7-5.7 19 19 0 0 1-2.9-8.2A2 2 0 0 1 4 2.6h3.2a2 2 0 0 1 2 1.7l.7 3a2 2 0 0 1-.5 2.1l-1.3 1.3a15 15 0 0 0 5.2 5.2l1.3-1.3a2 2 0 0 1 2.1-.5l3 .7a2 2 0 0 1 1.3 1.6z"/></symbol>
+    <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4M6 12l3-3 3 2 5-5"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2c-3.7 4.4-7 8-7 12a7 7 0 0 0 14 0c0-4-3.3-7.6-7-12z"/><path d="M9 15a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
+  </svg>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrapper top-inner">
+      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"></span>ALcubico</a>
+      <nav class="nav" aria-label="Principal">
+        <a href="#solucion">Solución</a>
+        <a href="#caso">El caso</a>
+        <a href="#infraestructura">Integraciones</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
+      <a class="top-link" aria-label="Portal cliente" href="https://al3.voxtilabs.cl/demo-alcubico/#/cliente">Portal<span> cliente</span></a>
+    </div>
+  </header>
+  <main id="contenido">
+    <section class="hero" id="inicio" aria-labelledby="hero-titulo">
+      <div class="wrapper hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow"><span aria-hidden="true"></span>Para servicios de agua</p>
+          <h1 id="hero-titulo">Lecturas de agua <em>con respaldo.</em></h1>
+          <p class="hero-intro">ALcubico registra la lectura del medidor con una foto. Si el número no se puede verificar, el consumo queda en revisión antes de calcular el cobro.</p>
+          <div class="actions">
+            <a class="button primary" href="#caso">Ver el caso de don Claudio</a>
+            <a class="button outline" href="#infraestructura">Ver integraciones</a>
+          </div>
+        </div>
+        <figure class="hero-device">
+          <div class="device-image">
+            <img src="assets/al3-producto-editorial.webp" width="1200" height="900" alt="Visualización del módulo AL3 negro instalado sobre un medidor de agua azul con conexiones de latón" fetchpriority="high">
+          </div>
+          <figcaption>
+            <span><svg aria-hidden="true" class="icon"><use href="#drop"/></svg>Módulo AL3</span>
+            <span>Visualización del prototipo</span>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="wrapper hero-foot">
+        <div class="credits">
+          <span>Desarrollado por</span><img class="vox" src="assets/voxti-labs-tinta.svg" alt="VoxTi Labs" width="158" height="22">
+          <span class="credit-divider" aria-hidden="true"></span>
+          <span class="event"><img src="assets/hack-infra-futuro.svg" alt="" width="26" height="26">Hack Infra Futuro</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="solucion" class="solution section-pad" aria-labelledby="solucion-titulo">
+      <div class="wrapper">
+        <div class="section-intro">
+          <p class="eyebrow">Cómo funciona</p>
+          <h2 id="solucion-titulo">Qué pasa cuando una lectura no se puede confirmar.</h2>
+          <p>Una visita que no se concreta o una imagen ilegible deja al cliente sin un dato claro. El caso queda abierto hasta comprobar el consumo.</p>
+        </div>
+        <ol class="flow">
+          <li><span class="flow-icon"><svg aria-hidden="true" class="icon"><use href="#camera"/></svg></span><h3>Captura</h3><p>El dispositivo se acopla al medidor y respalda la lectura con una imagen fechada.</p></li>
+          <li><span class="flow-icon"><svg aria-hidden="true" class="icon"><use href="#shield"/></svg></span><h3>Revisión</h3><p>El consumo queda pendiente cuando la foto es ilegible. El equipo puede solicitar una relectura.</p></li>
+          <li><span class="flow-icon"><svg aria-hidden="true" class="icon"><use href="#phone"/></svg></span><h3>Atención</h3><p>La demo muestra cómo se informa la situación por WhatsApp y se explica el siguiente paso por teléfono.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="caso" class="story section-pad" aria-labelledby="caso-titulo">
+      <div class="wrapper story-layout">
+        <div class="story-visual">
+          <img src="assets/vivienda.webp" width="512" height="960" alt="Don Claudio espera sentado frente a su casa" loading="lazy">
+          <div class="story-visual-bottom">
+            <p class="eyebrow">Demostración animada · 58 s</p>
+            <a class="button primary" id="reproducir" href="assets/caso-don-claudio.mp4"><svg aria-hidden="true" class="icon"><use href="#play"/></svg>Reproducir video</a>
+          </div>
+        </div>
+        <div class="story-copy">
+          <p class="eyebrow">Caso de demostración</p>
+          <h2 id="caso-titulo">La visita que don Claudio seguía esperando.</h2>
+          <p class="story-lead">La persona que debía tomar la lectura no llegó. Cuando se obtuvo una foto, el número del medidor resultó ilegible.</p>
+          <div class="story-steps">
+            <div class="story-step">
+              <span class="step-icon wa"><img src="assets/whatsapp.svg" width="22" height="22" alt=""></span>
+              <div><h3>Recibe un aviso por WhatsApp</h3><p>La lectura requiere revisión. El cargo por ese consumo queda pendiente.</p></div>
+            </div>
+            <div class="story-step">
+              <span class="step-icon"><svg aria-hidden="true" class="icon"><use href="#phone"/></svg></span>
+              <div><h3>Mónica lo llama</h3><p>La asistente de voz le explica por qué se solicitó una nueva lectura y qué puede esperar.</p></div>
+            </div>
+          </div>
+          <div class="story-result"><svg aria-hidden="true" class="icon"><use href="#shield"/></svg><p><strong>El caso queda respaldado.</strong> La revisión permite confirmar el consumo antes de cobrarlo.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="infraestructura" class="architecture section-pad" aria-labelledby="infra-titulo">
+      <div class="wrapper">
+        <div class="section-intro">
+          <p class="eyebrow">Infraestructura de ALcubico</p>
+          <h2 id="infra-titulo">Del medidor al teléfono.</h2>
+          <p>El portal está montado en <strong>al3.voxtilabs.cl</strong>. El piloto de captura se probó en AWS, en la región de Ohio.</p>
+        </div>
+        <ol class="architecture-flow" aria-label="Recorrido de una lectura">
+          <li><svg aria-hidden="true" class="icon"><use href="#camera"/></svg><h3>AL3</h3><p>Fotografía y lectura del medidor.</p></li>
+          <li><svg aria-hidden="true" class="icon"><use href="#layers"/></svg><h3>Captura en AWS</h3><p>IoT Core recibe la foto. Lambda archiva la evidencia y se registra el estado de la lectura.</p></li>
+          <li><svg aria-hidden="true" class="icon"><use href="#monitor"/></svg><h3>Portal ALcubico</h3><p>Registro de lecturas y seguimiento del caso.</p></li>
+          <li><svg aria-hidden="true" class="icon"><use href="#pulse"/></svg><h3>Atención</h3><p>Seguimiento del caso por WhatsApp y llamada.</p></li>
+        </ol>
+        <details class="technical">
+          <summary>Ver detalle de las integraciones</summary>
+          <dl>
+            <div><dt>SIP Trunk</dt><dd>Kamailio enruta la señalización SIP hacia Voxia. Con un vínculo verificado, el sistema puede asociar la conversación al caso correspondiente.</dd></div>
+            <div><dt>WhatsApp</dt><dd>El puente de Zernio conecta el chat con ALcubico. El chat verificado puede consultar el caso asociado a la cuenta.</dd></div>
+            <div><dt>Piloto de captura</dt><dd>La cámara envió una foto por MQTT con TLS a AWS IoT Core en Ohio (<code>us-east-2</code>). Lambda guardó el original en S3, Textract analizó una copia y DynamoDB registró el estado de la lectura. La aceptación del dato quedó sujeta a revisión visual.</dd></div>
+            <div><dt>Registro y soporte técnico</dt><dd>PostgreSQL vincula los casos con sus cuentas y conversaciones verificadas. Qdrant se utiliza como memoria técnica del proyecto.</dd></div>
+            <div><dt>Publicación del portal</dt><dd>Jenkins compila y archiva el frontend. Nginx sirve la demo en la infraestructura de VoxTi Labs, en <code>al3.voxtilabs.cl/demo-alcubico/</code>.</dd></div>
+          </dl>
+        </details>
+      </div>
+    </section>
+
+    <section class="portal-call" aria-labelledby="portal-titulo">
+      <div class="wrapper portal-layout">
+        <div><p class="eyebrow">Demo de ALcubico</p><h2 id="portal-titulo">Explora el portal.</h2><p>Revisa las lecturas desde la oficina del cliente o el seguimiento desde operaciones.</p></div>
+        <div class="actions"><a class="button primary" href="https://al3.voxtilabs.cl/demo-alcubico/#/cliente">Portal cliente</a><a class="button outline" href="https://al3.voxtilabs.cl/demo-alcubico/#/admin">Portal administrador</a></div>
+      </div>
+    </section>
+
+    <section id="contacto" class="contact-section section-pad" aria-labelledby="contacto-titulo">
+      <div class="wrapper contact-layout">
+        <div class="contact-intro">
+          <span class="contact-mark"><span class="brand-mark" aria-hidden="true"></span></span>
+          <h2 id="contacto-titulo">Atención al cliente</h2>
+          <p>Consulta por tu medidor, tu boleta o un requerimiento.</p>
+        </div>
+        <div class="contact-action">
+          <details open class="callback-card">
+  <summary class="callback-summary">
+    <span id="callback-title">Solicitar una llamada</span>
+    <svg class="callback-toggle" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="m6 9 6 6 6-6"/>
+    </svg>
+  </summary>
+  <div class="callback-body" role="group" aria-labelledby="callback-title" aria-describedby="callback-preview">
+    <div class="callback-fields">
+      <div class="callback-field">
+        <label for="callback-telefono">Tu teléfono</label>
+        <input id="callback-telefono" type="tel" inputmode="tel" autocomplete="off" placeholder="+56 9 XXXX XXXX">
+      </div>
+      <div class="callback-field">
+        <label for="callback-tema">¿Sobre qué quieres hablar?</label>
+        <select id="callback-tema">
+          <option>Mi boleta o factura</option>
+          <option>La lectura de mi medidor</option>
+          <option>Un requerimiento</option>
+        </select>
+      </div>
+    </div>
+    <div class="callback-actions">
+      <button id="callback-submit" class="button primary" type="button">Solicitar llamada</button>
+      <p id="callback-preview" role="status" aria-live="polite">Ingresa tu número chileno (+56 9 XXXX XXXX) para recibir una llamada directa de Al Cúbico.</p>
+    </div>
+  </div>
+</details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrapper footer-inner"><a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"></span>ALcubico</a><p>Desarrollado por VoxTi Labs. Presentado en Hack Infra Futuro.</p></div>
+  </footer>
+  <dialog id="video-dialog" aria-labelledby="video-titulo">
+    <div class="dialog-head"><h2 id="video-titulo">El caso de don Claudio</h2><form method="dialog"><button class="close" aria-label="Cerrar video" autofocus>×</button></form></div>
+    <video id="caso-video" controls playsinline preload="none" poster="assets/caso-poster.webp">
+      <source src="assets/caso-don-claudio.mp4" type="video/mp4">
+      <a href="assets/caso-don-claudio.mp4">Abrir el video de la demostración</a>
+    </video>
+  </dialog>
+</body>
+</html>
