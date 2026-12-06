@@ -390,7 +390,8 @@
 
 /* La ficha sustituye al hilo en tableta. */
 @media (min-width: 1000px) {
-  .meson-back, .meson-ficha-btn, .ficha-compact-id { display: none; }
+  .meson-back, .ficha-compact-id { display: none; }
+  .meson:not([data-panel="ficha"]) .meson-case { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (min-width: 1000px) and (min-height: 601px) {
@@ -452,3 +453,11 @@
   .hilo-content { flex: 1 0 auto; }
   .admin-thread { flex: 1 0 auto; min-height: min(150px, 25dvh); overflow: visible; }
 }
+
+/* The case record is secondary to the conversation at every viewport size. */
+.meson .meson-ficha[hidden] { display: none; }
+.meson-ficha-btn { gap: 8px; }
+.meson-ficha-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.meson-close { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); color: var(--text-muted); background: transparent; cursor: pointer; }
+.meson-close:hover { color: var(--text); background: var(--bg-rest); }
+.ficha-head .meson-close { order: 1; margin-inline-start: auto; }

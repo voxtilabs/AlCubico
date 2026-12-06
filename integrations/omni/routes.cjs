@@ -8,7 +8,8 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
     const voice=path==='/api/omni/voxia/lookup';
     const incoming=path==='/api/omni/whatsapp/received';
     const outgoing=path==='/api/omni/whatsapp/accepted';
-    if(!voice&&!incoming&&!outgoing)return false;
+    const checkLink=path==='/api/omni/whatsapp/link-status';
+    if(!voice&&!incoming&&!outgoing&&!checkLink)return false;
     const answer=(s,b)=>{send(res,s,b);return true;};
     if(!enabled||req.method!=='POST')return answer(404,{error:'not_found'});
     const key=voice?env.OMNI_VOXIA_TOKEN:env.OMNI_WHATSAPP_TOKEN;
@@ -27,6 +28,10 @@ function makeOmniRoutes({env,query,readBody,send,storeFactory}) {
           const turn={actor:row.actor,text:String(row.text).slice(0,500)};bytes+=Buffer.byteLength(JSON.stringify(turn));if(bytes>3600)break;history.unshift(turn);
         }
         return answer(200,{estado:'vinculada',caseId:found.caseId,historial_whatsapp:history});
+      }
+      if(checkLink){
+        if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT)return answer(403,{error:'invalid_scope'});
+        return answer(200,{linked:await store.isLinked({sourceAccount:b.sourceAccount,sourceChat:b.sourceChat})});
       }
       if(!env.OMNI_ZERNIO_ACCOUNT||b.sourceAccount!==env.OMNI_ZERNIO_ACCOUNT||typeof b.sourceChat!=='string'||!b.sourceChat||b.sourceChat.length>512||typeof b.sourceMessage!=='string'||!b.sourceMessage||b.sourceMessage.length>512||typeof b.text!=='string'||!b.text.trim()||b.text.length>16000||typeof b.at!=='string'||!Number.isFinite(Date.parse(b.at)))return answer(400,{error:'invalid_event'});
       const entry={sourceAccount:b.sourceAccount,sourceChat:b.sourceChat,sourceMessage:b.sourceMessage,at:b.at,text:b.text};

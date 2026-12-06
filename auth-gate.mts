@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 
-type Principal = { role: 'admin'; accountId: null } | { role: 'client'; accountId: string };
+type Principal = { role: 'admin'; accountId: null; manageUsers?: boolean } | { role: 'client'; accountId: string };
 type Session = { token: string; expires: number };
 const sessions = new Map<string, Session>();
 const deny = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
@@ -32,7 +32,8 @@ async function identity(c: Config, token: string): Promise<Principal> {
   if (!r.ok) throw deny(r.status >= 500 ? 503 : 401, r.status >= 500 ? 'Servicio de identidad no disponible' : 'Sesión no válida');
   const user = await r.json();
   const m = user?.app_metadata?.alcubico;
-  if (user?.id && m?.role === 'admin') return { role: 'admin', accountId: null };
+  if (m?.disabled === true) throw deny(403, 'Acceso desactivado');
+  if (user?.id && m?.role === 'admin') return { role: 'admin', accountId: null, ...(m.manage_users === true ? {manageUsers:true} : {}) };
   if (user?.id && m?.role === 'client' && typeof m.account_id === 'string' && /^WX-\d{6}$/.test(m.account_id)) return { role: 'client', accountId: m.account_id };
   throw deny(403, 'Tu usuario no tiene acceso asignado a AlCubico');
 }

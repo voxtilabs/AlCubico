@@ -1,3 +1,6 @@
+import { UsuariosAdmin } from './UsuariosAdmin';
+import { MetricasAdmin } from './MetricasAdmin';
+import { WhatsAppInbox } from './WhatsAppInbox';
 import { GestionAdmin } from './GestionAdmin';
 import { OficinaCliente } from './OficinaCliente';
 import { AlcubicoBrand, brandName } from './AlcubicoBrand';
@@ -8,7 +11,7 @@ import './access.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronDown, Gauge, Image, Inbox, LockKeyhole, MessageSquare, ReceiptText, Search, Send, X,
+  AlertTriangle, ArrowLeft, Check, ChevronDown, Gauge, Image, Inbox, LockKeyhole, Users, BarChart3, MessageSquare, ReceiptText, Search, Send, X,
 } from 'lucide-react';
 import './app.css';
 import './meson-polish.css';
@@ -24,7 +27,10 @@ const clientPath = '#/cliente';
 const adminPath = '#/admin';
 const adminAreas = [
   { id: 'atencion', label: 'Atención', href: adminPath, Icon: Inbox },
+  { id: 'casos', label: 'Casos y llamadas', href: '#/admin/casos', Icon: MessageSquare },
   { id: 'lecturas', label: 'Lecturas', href: '#/admin/lecturas', Icon: Gauge },
+  { id: 'metricas', label: 'Métricas', href: '#/admin/metricas', Icon: BarChart3 },
+  { id: 'usuarios', label: 'Usuarios', href: '#/admin/usuarios', Icon: Users },
   { id: 'cobranza', label: 'Cobranza', href: '#/admin/cobranza', Icon: ReceiptText },
 ] as const;
 
@@ -59,7 +65,7 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
   }, []);
 
   useEffect(() => {
-    document.title = (admin ? (route.endsWith('/lecturas')?'Control de lecturas':route.endsWith('/cobranza')?'Cobranza':'Bandeja') : 'Mi cuenta') + ' · ' + brandName;
+    document.title = (admin ? (route.endsWith('/lecturas')?'Control de lecturas':route.endsWith('/cobranza')?'Cobranza':route.endsWith('/usuarios')?'Usuarios':route.endsWith('/metricas')?'Métricas':'Bandeja') : 'Mi cuenta') + ' · ' + brandName;
   }, [admin,route]);
 
   useEffect(() => {
@@ -67,7 +73,7 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
     // El cliente solo solicita su proyección; la bandeja pide todos los casos.
     // Sin ruta de muestra: si la API no responde, se muestra el error (sin
     // reemplazar los datos por registros locales ficticios).
-    if (admin && !route.endsWith('/lecturas') && !route.endsWith('/cobranza')) {
+    if (admin && (route.endsWith('/casos') || (route===adminPath && Boolean(new URLSearchParams(window.location.search).get('caso'))))) {
       void loadCases().then((items) => {
         if (cancelled) return;
         setAdminDbDown(items === null);
@@ -112,11 +118,11 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
   if (!admin) return <OficinaCliente mode={mode} onMode={onMode} sessionActions={sessionActions} />;
   const area = adminAreas.find(({ href }) => href === route) ?? adminAreas[0];
   return <div className="portal-admin-shell" data-office-mode={mode} data-area={area.id}>
-    <SkipLink target={area.id === 'atencion' ? 'admin-main' : 'gestion-main'} />
+    <SkipLink target={area.id === 'atencion' || area.id === 'casos' ? 'admin-main' : 'gestion-main'} />
     <div className="admin-sidebar">
       <AlcubicoBrand />
       <nav className="gestion-nav" aria-label={`Administración de ${brandName}`}>
-        {adminAreas.map(({ id, label, href, Icon }) =>
+        {adminAreas.filter(item=>item.id!=='usuarios'||session.manageUsers===true).map(({ id, label, href, Icon }) =>
           <a key={id} href={href} aria-current={area.id === id ? 'page' : undefined}>
             <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
             {label}
@@ -125,7 +131,7 @@ function App({ session, sessionActions }: { session: Session; sessionActions: Se
     </div>
     <div className="admin-workspace">
       <OficinaHeader mode={mode} onMode={onMode} accountLabel="Operaciones" sessionActions={sessionActions} workspaceTitle={area.label} />
-      {area.id !== 'atencion' ? <GestionAdmin key={area.id} area={area.id} /> : cases
+      {area.id==='metricas'? <MetricasAdmin/> : area.id==='usuarios'? (session.manageUsers ? <UsuariosAdmin/> : <main id="gestion-main" className="gestion"><h1>Acceso restringido</h1></main>) : area.id==='atencion' && !new URLSearchParams(window.location.search).get('caso') ? <WhatsAppInbox/> : area.id==='cobranza' || area.id==='lecturas' ? <GestionAdmin key={area.id} area={area.id} /> : cases
         ? <AdminPortal key={route} cases={cases} append={append} storeError={storeError}
             clearStoreError={() => setStoreError(null)} readOnly={readOnly} />
         : <main className="admin-main admin-loading" id="admin-main" tabIndex={-1}>
@@ -187,16 +193,20 @@ function portalMessages(item: CaseItem) {
 }
 
 function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: PortalProps & { cases: CaseItem[] }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [initialId] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get('caso');
+    return id && /^C-[0-9]{6}-[0-9]{6}$/.test(id) && cases.some(c => c.caseId === id) ? id : null;
+  });
+  const [selectedId, setSelectedId] = useState<string | null>(initialId);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<AdminFilter>('review');
-  const [panel, setPanel] = useState<AdminPanel>('lista');
+  const [filter, setFilter] = useState<AdminFilter>('all');
+  const [panel, setPanel] = useState<AdminPanel>(initialId ? 'hilo' : 'lista');
   const focusTarget = useRef<string | null>(null);
   const query = search.trim().toLocaleLowerCase('es-CL');
-  const visibleCases = cases.filter((item) => {
+  const visibleCases = [...cases].sort((a,b) => (Date.parse(b.lastContact?.at ?? '') || 0) - (Date.parse(a.lastContact?.at ?? '') || 0)).filter((item) => {
     if (filter === 'review' && !caseReview(item)) return false;
     if (filter === 'open' && item.status === 'resolved') return false;
-    return `${item.subject} ${item.caseId} ${item.accountId} ${item.address}`.toLocaleLowerCase('es-CL').includes(query);
+    return `${item.subject} ${item.caseId} ${item.accountId} ${item.address} ${item.lastContact?.channel ?? ''} ${item.lastContact?.note ?? ''}`.toLocaleLowerCase('es-CL').includes(query);
   });
   const selected = visibleCases.find((item) => item.caseId === selectedId) ?? visibleCases[0];
 
@@ -237,7 +247,9 @@ function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: P
       <main className="admin-main" id="admin-main" tabIndex={-1}>
         <h1 className="sr-only">Atención</h1>
         {storeError ? <div className="admin-alert" role="alert"><span>{storeError}</span><button className="icon-button" type="button" onClick={clearStoreError} aria-label="Cerrar aviso"><X size={16} strokeWidth={1.5} aria-hidden="true" /></button></div> : null}
-        <div className="meson" data-panel={panel}>
+        <div className="meson" data-panel={panel} onKeyDown={event=>{
+          if(event.key==='Escape' && panel==='ficha'){event.preventDefault();backFromFicha();}
+        }}>
           <section className="meson-lista" aria-labelledby="queue-title">
             <div className="meson-list-head">
               <h2 id="queue-title" tabIndex={-1}>Bandeja</h2>
@@ -245,21 +257,21 @@ function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: P
             <label className="meson-search">
               <Search size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className="sr-only">Buscar cuenta o reclamo</span>
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cuenta o reclamo" />
+              <input type="search" value={search} onChange={(event) => {setSearch(event.target.value);if(panel==='ficha')setPanel('lista');}} placeholder="Cuenta, caso o mensaje" />
             </label>
             <div className="admin-filters" role="group" aria-label="Filtrar casos">
-              {adminFilters.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+              {adminFilters.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => {setFilter(value);if(panel==='ficha')setPanel('lista');}}>{label}</button>)}
             </div>
             <div className="meson-list-scroll">
               {visibleCases.length ? <ul className="admin-case-list" aria-label="Casos de la bandeja">
                 {visibleCases.map((item) => {
                   const review = caseReview(item);
-                  const latest = portalMessages(item).at(-1);
+                  const latest = item.lastContact ?? portalMessages(item).at(-1);
                   const active = selected?.caseId === item.caseId;
                   return <li key={item.caseId}>
                     <button id={`admin-row-${item.caseId}`} className={`admin-case-row${active ? ' row-active' : ''}`} type="button" aria-current={active ? 'true' : undefined} onClick={() => openCase(item.caseId)}>
                       <span className="row-top"><strong>{item.subject}</strong>{latest ? <time dateTime={latest.at}>{horaCorta(latest.at)}</time> : null}</span>
-                      <span className="row-preview">{latest?.note ?? 'Sin mensajes del portal'}</span>
+                      <span className="row-preview">{latest ? `${channelLabel[latest.channel]} · ${latest.note}` : 'Ver historial del caso'}</span>
                       <span className="row-meta"><span className="mono">{item.accountId}</span>{item.address ? ` · ${item.address}` : ''}</span>
                       <span className="row-tags"><span className={`row-state${review ? ' row-state-warn' : ''}`}>{review ? 'Por revisar' : statusLabel[item.status]}</span></span>
                     </button>
@@ -273,13 +285,11 @@ function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: P
           <div className="meson-case">
             <section className="meson-hilo" aria-labelledby={selected ? 'admin-case-title' : 'hilo-empty-title'}>
               {selected
-                ? <AdminCaseDetail key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backToLista} onOpenFicha={openFicha} />
+                ? <AdminCaseDetail key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backToLista} fichaOpen={panel==='ficha'} onOpenFicha={panel==='ficha' ? backFromFicha : openFicha} />
                 : <div className="panel-empty"><h2 id="hilo-empty-title">Selecciona un caso</h2><p className="admin-meta">El hilo del caso se abre aquí.</p></div>}
             </section>
-            <aside className="meson-ficha" aria-labelledby={selected ? 'admin-ficha-title' : 'ficha-empty-title'}>
-              {selected
-                ? <AdminCaseFicha key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backFromFicha} />
-                : <div className="panel-empty"><h2 id="ficha-empty-title">Ficha del caso</h2><p className="admin-meta">La ficha del caso seleccionado se muestra aquí.</p></div>}
+            <aside id="panel-ficha" className="meson-ficha" hidden={panel!=='ficha' || !selected} aria-label="Ficha del caso">
+              {selected && panel==='ficha' && <AdminCaseFicha key={selected.caseId} item={selected} append={append} readOnly={readOnly} onBack={backFromFicha} />}
             </aside>
           </div>
         </div>
@@ -290,11 +300,12 @@ function AdminPortal({ cases, append, storeError, clearStoreError, readOnly }: P
 
 /* ---- Centro: la conversación del caso en un único hilo ---- */
 
-function AdminCaseDetail({ item, append, readOnly, onBack, onOpenFicha }: {
+function AdminCaseDetail({ item, append, readOnly, onBack, fichaOpen, onOpenFicha }: {
   item: CaseItem;
   append: PortalProps['append'];
   readOnly: boolean;
   onBack: () => void;
+  fichaOpen: boolean;
   onOpenFicha: () => void;
 }) {
   const [composing, setComposing] = useState(false);
@@ -354,15 +365,15 @@ function AdminCaseDetail({ item, append, readOnly, onBack, onOpenFicha }: {
           <h2 id="admin-case-title" tabIndex={-1}>{item.subject}</h2>
           <p><span className="mono">{item.accountId}</span>{item.address ? ` · ${item.address}` : ''} · <span className="mono">{item.caseId}</span></p>
         </div>
-        <button id="ver-ficha" className="meson-ficha-btn" type="button" onClick={onOpenFicha} aria-label={`Ver la ficha del caso ${item.caseId}`}>Ficha</button>
+        <button id="ver-ficha" className="meson-ficha-btn" type="button" onClick={onOpenFicha} aria-expanded={fichaOpen} aria-controls="panel-ficha">Ficha del caso <ChevronDown size={16} aria-hidden="true" /></button>
       </div>
       <div className="hilo-content">
-        <p className="meson-traffic admin-meta">
+        {(waFailed || voiceFailed || calls>0) && <p className="meson-traffic admin-meta">
           {waFailed && 'No se pudo actualizar WhatsApp · '}
           {voiceFailed ? 'No se pudieron actualizar las llamadas' : voice?.enabled
             ? `Voz SIP · ${calls === 1 ? '1 llamada vinculada' : `${calls} llamadas vinculadas`} (últimas 10)`
             : 'Sin llamadas vinculadas'}
-        </p>
+        </p>}
         <div className="admin-thread">
           {events.length ? <ol className="admin-events" aria-label="Historial cronológico del caso" data-case={item.caseId}>
             {events.map((entry) => entry.kind === 'transcript' ? <li key={entry.id} className="admin-event" data-channel="sip">
@@ -416,7 +427,7 @@ function AdminCaseFicha({ item, append, readOnly, onBack }: {
   return (
     <>
       <div className="ficha-head">
-        <button className="meson-back" type="button" onClick={onBack} aria-label="Volver al hilo"><ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" /><span>Hilo</span></button>
+        <button className="meson-close" type="button" onClick={onBack} aria-label="Cerrar ficha y volver al hilo"><X size={16} strokeWidth={1.5} aria-hidden="true" /></button>
         <div className="ficha-title">
           <div className="ficha-heading-meta">
             <h2 id="admin-ficha-title" tabIndex={-1}>Ficha del caso</h2>

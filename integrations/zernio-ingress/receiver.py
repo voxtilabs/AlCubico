@@ -1,0 +1,272 @@
+"""Account-scoped Zernio webhook ingress. Stdlib only, loopback behind nginx."""
+import datetime as dt
+import hashlib
+import hmac
+import json
+import os
+import re
+import sqlite3
+import runpy
+from pathlib import Path
+import unicodedata
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+AI = runpy.run_path(str(Path(__file__).resolve().with_name('ai_reply.py')))
+AUDIO = runpy.run_path(str(Path(__file__).resolve().with_name('audio_note.py')))
+CFG = os.environ
+PORT = int(CFG.get('INGRESS_PORT', '8788'))
+PATH = '/webhooks/zernio/whatsapp'
+ACCOUNT = CFG['WHATSAPP_ZERNIO_ACCOUNT_ID']
+SECRET = CFG['INGRESS_HMAC_SECRET'].encode()
+assert len(SECRET) >= 32
+DB = CFG['INGRESS_DB']
+RECEIVED = 'message.received'
+SENT = 'message.sent'
+START = float(CFG['INGRESS_SINCE'])
+
+def db():
+    c = sqlite3.connect(DB, timeout=4); c.row_factory = sqlite3.Row
+    return c
+
+def prepare():
+    with db() as c:
+        c.execute('pragma journal_mode=WAL');c.execute('pragma synchronous=FULL')
+        c.execute("CREATE TABLE IF NOT EXISTS operator_outbox(id TEXT PRIMARY KEY,chat TEXT NOT NULL,body TEXT NOT NULL,created REAL NOT NULL,status TEXT NOT NULL)");
+        c.execute("UPDATE operator_outbox SET status='uncertain' WHERE status='sending'");
+        c.execute('''CREATE TABLE IF NOT EXISTS inbox (event TEXT UNIQUE, mid TEXT, chat TEXT, direction TEXT, at TEXT, body TEXT, direct INTEGER, created REAL, mirror TEXT DEFAULT 'pending', reply TEXT DEFAULT 'off', PRIMARY KEY(chat,mid,direction))''')
+        c.execute("CREATE TABLE IF NOT EXISTS contact_labels(chat TEXT PRIMARY KEY,display_name TEXT NOT NULL,source_at REAL NOT NULL)")
+        c.execute("CREATE TABLE IF NOT EXISTS image_previews (id TEXT PRIMARY KEY,event TEXT NOT NULL,part INTEGER NOT NULL,image BLOB NOT NULL,UNIQUE(event,part))")
+        c.execute("CREATE TABLE IF NOT EXISTS voice_jobs(event TEXT PRIMARY KEY, media TEXT, state TEXT NOT NULL)")
+        c.execute("UPDATE voice_jobs SET state='waiting' WHERE state='processing'")
+        c.execute('CREATE INDEX IF NOT EXISTS pending_ingress ON inbox(mirror,created)')
+        c.execute('CREATE INDEX IF NOT EXISTS reply_ingress ON inbox(reply,created)')
+        c.execute("CREATE TABLE IF NOT EXISTS chat_alias (account TEXT NOT NULL, webhook_chat TEXT NOT NULL, rest_chat TEXT NOT NULL, PRIMARY KEY(account,webhook_chat), CHECK(webhook_chat<>rest_chat))")
+        c.execute("CREATE TABLE IF NOT EXISTS previous_chat_route (account TEXT NOT NULL, webhook_chat TEXT NOT NULL, rest_chat TEXT NOT NULL, until_at REAL NOT NULL, PRIMARY KEY(account,webhook_chat,until_at))")
+
+def post(url,obj,headers):
+    req=urllib.request.Request(url,data=json.dumps(obj).encode(),headers={'Content-Type':'application/json',**headers})
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args):return None
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=6) as r:
+        return json.loads(r.read(262144))
+
+def valid_id(s):return isinstance(s,str) and 0<len(s)<=256 and not re.search(r'[\x00-\x1f\x7f]',s)
+
+def display_name(value):
+    if not isinstance(value,str):return None
+    clean=' '.join(''.join(ch if unicodedata.category(ch) not in ('Cf','Cc') else ' ' for ch in value[:300]).split())[:80]
+    return clean if clean and any(ch.isalpha() for ch in clean) else None
+
+def accept(raw,headers):
+    sig=headers.get('X-Zernio-Signature','')
+    if not hmac.compare_digest(hmac.new(SECRET,raw,'sha256').hexdigest().encode(),sig.encode()):return 401
+    try:d=json.loads(raw)
+    except (ValueError,UnicodeError):return 400
+    if not isinstance(d,dict):return 400
+    event=d.get('event');eid=d.get('id');
+    if event=='webhook.test' or d.get('test') is True:
+        print('ingress signed_test',flush=True);return 204
+    if event not in (RECEIVED,SENT):return 204
+    if not valid_id(eid) or headers.get('X-Zernio-Event-Id',eid)!=eid or headers.get('X-Zernio-Event',event)!=event:return 400
+    a=d.get('account') or {};m=d.get('message') or {};c=d.get('conversation') or {};sender=m.get('sender') or {};meta=d.get('metadata') or {}
+    if not all(isinstance(x,dict) for x in (a,m,c,sender,meta)):return 400
+    if (a.get('accountId') or a.get('id'))!=ACCOUNT or a.get('platform','whatsapp')!='whatsapp' or m.get('platform')!='whatsapp':return 403
+    direction=m.get('direction');chat=c.get('id');mid=m.get('platformMessageId');at=m.get('sentAt') or d.get('timestamp');
+    if direction!=('incoming' if event==RECEIVED else 'outgoing') or not valid_id(chat) or chat!=m.get('conversationId') or not valid_id(mid):return 400
+    try:stamp=dt.datetime.fromisoformat(at.replace('Z','+00:00'));assert stamp.tzinfo is not None
+    except (ValueError,TypeError,AttributeError,AssertionError):return 400
+    if stamp.timestamp()<START or stamp.timestamp()>time.time()+60:return 204
+    text=m.get('text') or '';attachments=m.get('attachments') or []
+    if not isinstance(text,str) or not isinstance(attachments,list):return 400
+    types=[x.get('type') for x in attachments[:4] if isinstance(x,dict)]
+    note=text.strip()[:1800] or ('Nota de voz recibida · Sin transcripción.' if 'audio' in types else 'Adjunto recibido.' if types else 'Mensaje sin texto disponible.')
+    # Never persist authentication codes or identifying-number submissions in the public intake spool.
+    note=re.sub(r'(?i)\bAL3-[0-9a-f]{8}\b|\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b','[dato reservado]',note)
+    sid=sender.get('id');phone=sender.get('phoneNumber') or '';pc=str(c.get('platformConversationId') or '');direct=bool(isinstance(sid,str) and sid and sid==c.get('participantId') and re.fullmatch(r'\+[1-9]\d{7,14}',phone) and (pc in (sid,phone,phone[1:],phone[1:]+'@s.whatsapp.net') or (c.get('participantId')==phone[1:] and sid==phone[1:] and not pc)) and not m.get('isGroup') and not c.get('isGroup') and not meta.get('standby') and not m.get('source')=='whatsapp_business_app')
+    auto=direction=='incoming' and direct and m.get('sentVia') is None and not any(m.get(k) for k in ('automationId','workflowId','broadcastId','sequenceId')) and CFG.get('INGRESS_AUTO_ACK')=='1' and stamp.timestamp()>time.time()-300 and note.casefold().strip() not in ('stop','basta','salir','baja')
+    with db() as con:
+        con.execute('INSERT OR IGNORE INTO inbox(event,mid,chat,direction,at,body,direct,created,reply) VALUES(?,?,?,?,?,?,?,?,?)',(eid,mid,chat,direction,at,note,int(direct),time.time(), 'pending' if auto else 'off'))
+        label=display_name(sender.get('name')) if direction=='incoming' and direct else None
+        if label:
+            con.execute('INSERT INTO contact_labels VALUES(?,?,?) ON CONFLICT(chat) DO UPDATE SET display_name=excluded.display_name,source_at=excluded.source_at WHERE excluded.source_at>=contact_labels.source_at',(chat,label,stamp.timestamp()))
+        if direction=='incoming' and direct and attachments:
+            parts=[{'id':AUDIO['media_id'](x.get('url')),'kind':x.get('type','file')} for x in attachments[:4] if isinstance(x,dict)]
+            payload=json.dumps({'parts':parts,'caption':AI['trim_private'](text[:1000]),'more':len(attachments)>4})
+            inserted=con.execute("INSERT OR IGNORE INTO voice_jobs VALUES(?,?,'waiting')",(eid,payload)).rowcount
+            if inserted:con.execute('UPDATE inbox SET body=?,mirror=? WHERE event=?',('Nota de voz · Transcripción pendiente' if 'audio' in types else 'Adjunto · Lectura pendiente','audio_wait',eid))
+    return 204
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def setup(self):super().setup();self.connection.settimeout(5)
+    def do_POST(self):
+        try:
+            if self.path!=PATH:self.send_error(404);return
+            if self.headers.get('Transfer-Encoding') or not self.headers.get('Content-Length','').isdigit(): self.send_error(400);return
+            n=int(self.headers['Content-Length']);
+            if not 0<n<=131072:self.send_error(413);return
+            raw=self.rfile.read(n);code=accept(raw,self.headers) if len(raw)==n else 400
+        except Exception:code=503
+        self.send_response(code);self.send_header('Content-Length','0');self.end_headers()
+
+def case_chat(row):
+    # Alias only for the case lookup. Outbound delivery always uses the signed webhook's own chat.
+    with db() as con:
+        alias=None
+        if row['direction']=='outgoing' or row['direct']:
+            at=dt.datetime.fromisoformat(row['at'].replace('Z','+00:00')).timestamp()
+            # Delayed events keep their historical routing after a verified chat changes supplies.
+            alias=con.execute('SELECT rest_chat FROM previous_chat_route WHERE account=? AND webhook_chat=? AND until_at>? ORDER BY until_at LIMIT 1',(ACCOUNT,row['chat'],at)).fetchone()
+            if alias is None:alias=con.execute('SELECT rest_chat FROM chat_alias WHERE account=? AND webhook_chat=?',(ACCOUNT,row['chat'])).fetchone()
+    return alias['rest_chat'] if alias else row['chat']
+
+def case_context(row):
+    endpoint='received' if row['direction']=='incoming' else 'accepted'
+    obj={'sourceAccount':ACCOUNT,'sourceChat':case_chat(row),'sourceMessage':row['mid'],'at':row['at'],'text':row['body']}
+    return post('http://127.0.0.1:5185/api/omni/whatsapp/'+endpoint,obj,{'Authorization':'Bearer '+CFG['OMNI_WHATSAPP_TOKEN']})
+
+def transcribe_one():
+    with db() as con:
+        row=con.execute("SELECT v.event,v.media FROM voice_jobs v JOIN inbox i ON i.event=v.event WHERE v.state='waiting' ORDER BY i.created LIMIT 1").fetchone()
+        if not row:return False
+        if con.execute("UPDATE voice_jobs SET state='processing' WHERE event=? AND state='waiting'",(row['event'],)).rowcount!=1:return False
+        con.commit()
+        try:
+            job=json.loads(row['media']);lines=[];ok=False
+            if job.get('caption'):lines.append(job['caption'])
+            for part_index,part in enumerate(job['parts']):
+                kind=part['kind'];ident=part['id']
+                try:
+                    if kind=='video':lines.append('Video recibido · No se interpreta su contenido.');continue
+                    if not ident:raise ValueError('no_media')
+                    if kind=='audio':
+                        buf=AUDIO['download'](ident,ACCOUNT,CFG['WHATSAPP_ZERNIO_API_KEY'])
+                        words=AUDIO['transcribe'](buf,CFG.get('WHATSAPP_WHISPER_MODEL','/home/jen/alcubico-omni/wa-inbox/models/ggml-small.bin'))
+                        lines.append('Transcripción de nota de voz: '+AI['trim_private'](words));ok=True
+                    else:
+                        buf=AUDIO['download_media'](ident,ACCOUNT,CFG['WHATSAPP_ZERNIO_API_KEY'])
+                        if kind in ('image','sticker') or (kind in ('file','document') and buf.startswith((b'\xff\xd8\xff',b'\x89PNG',b'RIFF'))):
+                            try:
+                                picture=AUDIO['preview_jpeg'](buf)
+                                image_id=hashlib.sha256((row['event']+':'+str(part_index)).encode()).hexdigest()
+                                con.execute('INSERT OR IGNORE INTO image_previews VALUES(?,?,?,?)',(image_id,row['event'],part_index,picture));con.commit()
+                            except Exception:lines.append('Vista previa no disponible.')
+                        lines.append(AI['trim_private'](AUDIO['extract'](buf,kind)));ok=True
+                except Exception:
+                    lines.append('Nota de voz · No se pudo transcribir' if kind=='audio' else 'Adjunto · No se pudo leer su contenido')
+            if job.get('more'):lines.append('Solo se procesaron los primeros cuatro adjuntos.')
+            body='\n'.join(lines)[:12000] or 'Adjunto sin contenido disponible';state='transcribed' if ok else 'unavailable'
+        except Exception:
+            body='Adjunto · No se pudo leer su contenido';state='unavailable'
+        con.execute('UPDATE voice_jobs SET state=?,media=NULL WHERE event=?',(state,row['event']))
+        con.execute('UPDATE inbox SET body=?,mirror=? WHERE event=?',(body,'pending',row['event']))
+        return True
+
+def audio_worker():
+    while True:
+        try: worked=transcribe_one()
+        except Exception: worked=False;print('ingress audio_unavailable',flush=True)
+        if not worked:time.sleep(1)
+
+def send_manual(c):
+    r=c.execute("SELECT * FROM operator_outbox WHERE status='queued' ORDER BY created LIMIT 1").fetchone()
+    if not r:return False
+    last=c.execute("SELECT at,direct FROM inbox WHERE chat=? AND direction='incoming' ORDER BY julianday(at) DESC,rowid DESC LIMIT 1",(r['chat'],)).fetchone()
+    if not last or not last['direct'] or time.time()-dt.datetime.fromisoformat(last['at'].replace('Z','+00:00')).timestamp()>=86400 or time.time()-r['created']>300:
+        c.execute("UPDATE operator_outbox SET status='expired' WHERE id=?",(r['id'],));c.commit();return True
+    changed=c.execute("UPDATE operator_outbox SET status='sending' WHERE id=? AND status='queued'",(r['id'],)).rowcount;c.commit()
+    if not changed:return True
+    try:
+        ack=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(r['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':r['body'],'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':r['id']})
+        mid=(ack.get('data') or {}).get('messageId');confirmed=ack.get('success') is True and valid_id(mid)
+    except Exception:confirmed=False
+    if confirmed:
+        c.execute("INSERT OR IGNORE INTO inbox(event,mid,chat,direction,at,body,direct,created) VALUES(?,?,?,'outgoing',?,?,1,?)",('manual:'+r['id'],mid,r['chat'],dt.datetime.now(dt.timezone.utc).isoformat(),r['body'],time.time()))
+        c.execute("UPDATE inbox SET reply='manual_handled' WHERE chat=? AND direction='incoming' AND created<=? AND reply='pending'",(r['chat'],r['created']))
+    c.execute('UPDATE operator_outbox SET status=? WHERE id=?',('accepted' if confirmed else 'uncertain',r['id']));c.commit()
+    return True
+
+def identify_first(c):
+    # Decide whether to ask for an account number without downloading/decoding a voice note.
+    row=c.execute("SELECT i.*,v.event AS has_audio FROM inbox i LEFT JOIN voice_jobs v USING(event) WHERE i.reply='pending' AND i.direct=1 AND i.created<? ORDER BY i.created LIMIT 1",(time.time()-1,)).fetchone()
+    if not row:return False
+    value=row['body'].strip()
+    number=re.fullmatch(r'(?:WX-)?([0-9]{1,6})',value,re.I)
+    if not (row['has_audio'] or number or re.search(r'\b(?:debo|deuda|deudas|saldo|boletas?|facturas?|pagar|pago|cobro|cuenta)\b',value,re.I)):
+        return False
+    status=post('http://127.0.0.1:5185/api/omni/whatsapp/link-status',{'sourceAccount':ACCOUNT,'sourceChat':case_chat(row)},{'Authorization':'Bearer '+CFG['OMNI_WHATSAPP_TOKEN']})
+    if status.get('linked') is not False:return False
+    if time.time()-row['created']>300:return False
+    if c.execute("SELECT 1 FROM inbox WHERE chat=? AND direction='outgoing' AND julianday(at)>=julianday(?)",(row['chat'],row['at'])).fetchone():return False
+    if c.execute("SELECT 1 FROM operator_outbox WHERE chat=? AND created>=? AND status IN ('queued','sending','accepted','uncertain')",(row['chat'],row['created'])).fetchone():return False
+    if not c.execute("UPDATE inbox SET reply='claimed' WHERE event=? AND reply='pending'",(row['event'],)).rowcount:return False
+    c.commit()
+    if number:
+        text='Gracias. Para verificar que la cuenta es tuya y ver el monto, ingresa a tu oficina del cliente: https://al3.voxtilabs.cl/demo-alcubico/#/cliente'
+    else:
+        text='¿Me indicas tu número de cliente? Lo encuentras en tu boleta.'
+    receipt=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(row['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':text,'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':hashlib.sha256(('al3-reception:'+row['event']).encode()).hexdigest()})
+    mid=(receipt.get('data') or {}).get('messageId')
+    if receipt.get('success') is True and valid_id(mid):
+        c.execute("UPDATE inbox SET reply='identification_accepted' WHERE event=?",(row['event'],));c.execute("INSERT OR IGNORE INTO inbox(event,mid,chat,direction,at,body,direct,created) VALUES (?,?,?,'outgoing',?,?,1,?)",('send:'+hashlib.sha256(mid.encode()).hexdigest(),mid,row['chat'],dt.datetime.now(dt.timezone.utc).isoformat(),text,time.time()));c.commit()
+    return True
+
+def tick():
+    with db() as c:
+        c.execute('DELETE FROM operator_outbox WHERE created<?',(time.time()-7*86400,));c.commit()
+        if send_manual(c):return
+        if CFG.get('INGRESS_QUICK_IDENTIFY')=='1' and identify_first(c):return
+        row=c.execute("SELECT * FROM inbox WHERE mirror='pending' ORDER BY created LIMIT 1").fetchone()
+        if row:
+            try:
+                result=case_context(row);c.execute('UPDATE inbox SET mirror=? WHERE event=?',('linked' if result.get('linked') or result.get('ok') else 'unlinked',row['event']));c.commit()
+            except Exception: print('ingress mirror_unavailable',flush=True)
+        c.execute('DELETE FROM inbox WHERE created<?',(time.time()-7*86400,));c.commit()
+        c.execute('DELETE FROM contact_labels WHERE chat NOT IN (SELECT chat FROM inbox)');c.commit()
+        c.execute('DELETE FROM image_previews WHERE event NOT IN (SELECT event FROM inbox)');c.commit()
+        c.execute('DELETE FROM voice_jobs WHERE event NOT IN (SELECT event FROM inbox)');c.commit()
+        row=c.execute("SELECT i.* FROM inbox i WHERE i.reply='pending' AND i.created<? AND NOT EXISTS (SELECT 1 FROM inbox p JOIN voice_jobs v ON p.event=v.event WHERE p.chat=i.chat AND p.reply='pending' AND v.state IN ('waiting','processing')) ORDER BY i.created LIMIT 1",(time.time()-4,)).fetchone()
+        if not row:return
+        last=c.execute("SELECT max(created) FROM inbox WHERE chat=? AND reply='pending'",(row['chat'],)).fetchone()[0]
+        if last>time.time()-4 and row['created']>time.time()-15:return
+        batch=c.execute("SELECT * FROM inbox WHERE chat=? AND reply='pending' AND created<=? ORDER BY created,rowid",(row['chat'],last)).fetchall()
+        c.execute("UPDATE inbox SET reply='claimed' WHERE chat=? AND reply='pending' AND created<=?",(row['chat'],last));c.commit()
+        def superseded():
+            return time.time()-last>900 or c.execute("SELECT 1 FROM operator_outbox WHERE chat=? AND created>=? AND status IN ('queued','sending','accepted','uncertain') LIMIT 1",(row['chat'],row['created'])).fetchone() is not None or c.execute("SELECT 1 FROM inbox WHERE chat=? AND direction='outgoing' AND julianday(at)>=julianday(?) LIMIT 1",(row['chat'],batch[-1]['at'])).fetchone() is not None
+        if any(c.execute("SELECT 1 FROM voice_jobs WHERE event=? AND state IN ('waiting','processing')",(part['event'],)).fetchone() for part in batch):
+            c.executemany("UPDATE inbox SET reply='pending' WHERE event=?",[(part['event'],) for part in batch]);c.commit();return
+        if superseded():return
+        first=not c.execute("SELECT 1 FROM inbox WHERE chat=? AND (reply IN ('accepted','ai_accepted','fallback_accepted') OR direction='outgoing') LIMIT 1",(row['chat'],)).fetchone()
+        kind='accepted'; text=AI['ACK'];context={}
+        try:
+            key=AI['credential']()
+            if key:
+                context=case_context(batch[-1]);text=AI['generate'](key,[part['body'] for part in batch],context);kind='ai_accepted'
+        except Exception:
+            kind='fallback_accepted';text=AI['UNAVAILABLE'];print('ingress model_unavailable',flush=True)
+        if superseded():return
+        if kind=='ai_accepted' and context.get('linked') is True:
+            current=case_context(batch[-1]);
+            def identity(v):return (v.get('facts') or {}).get('caso',{}).get('folio')
+            if current.get('linked') is not True or identity(current)!=identity(context):return
+        if first:text=AI['GREETING']+' '+text
+        text=text[:2000];now=dt.datetime.now(dt.timezone.utc).isoformat()
+        ack=post('https://zernio.com/api/v1/inbox/conversations/'+urllib.parse.quote(row['chat'],safe='')+'/messages',{'accountId':ACCOUNT,'message':text,'linkPreview':False},{'Authorization':'Bearer '+CFG['WHATSAPP_ZERNIO_API_KEY'],'Idempotency-Key':hashlib.sha256(('al3-reception:'+row['event']).encode()).hexdigest()})
+        mid=(ack.get('data') or {}).get('messageId');
+        if ack.get('success') is True and valid_id(mid):
+            c.execute('UPDATE inbox SET reply=? WHERE event=?',(kind,batch[-1]['event']))
+            c.execute("INSERT OR IGNORE INTO inbox(event,mid,chat,direction,at,body,direct,created) VALUES (?,?,?,'outgoing',?,?,1,?)",('send:'+hashlib.sha256(mid.encode()).hexdigest(),mid,row['chat'],now,text,time.time()));c.commit();print('ingress '+kind,flush=True)
+
+def worker():
+    while True:
+        try:tick()
+        except Exception:print('ingress worker_retry_or_send_uncertain',flush=True)
+        time.sleep(1)
+
+if __name__=='__main__':
+    os.umask(0o077);prepare();threading.Thread(target=audio_worker,daemon=True).start();threading.Thread(target=worker,daemon=True).start();ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()

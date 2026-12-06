@@ -1,0 +1,173 @@
+.mx-admin {
+  --mx-series: #3349e8;
+  width: min(100%, 97.5rem);
+  min-width: 0;
+  margin-inline: auto;
+  padding-block: clamp(8px, 1.4vw, 20px) 24px;
+  color: var(--text);
+  font: .9375rem/1.45 var(--font-body);
+  container: metrics / inline-size;
+}
+
+:is(html[data-mode="noche"], [data-office-mode="noche"]) .mx-admin { --mx-series: #7689eb; }
+.mx-admin :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mx-header p { margin: 0; color: var(--text-muted); }
+.mx-header p:first-child { font-size: .8125rem; font-weight: 600; }
+.mx-header h1 {
+  margin: 5px 0 6px;
+  font-size: clamp(1.75rem, 2.7vw, 2.375rem);
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+
+.mx-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-block: 18px 14px; }
+.mx-toolbar label { display: grid; gap: 5px; color: var(--text-body); font-size: .875rem; font-weight: 600; }
+.mx-toolbar input, .mx-retry {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+}
+.mx-toolbar input { width: min(12rem, 100%); }
+.mx-retry { cursor: pointer; }
+.mx-retry:hover { background: var(--bg-rest); }
+.mx-feedback:not(:empty) { margin-block-end: 12px; color: var(--text-body); }
+
+.mx-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.mx-layout[aria-busy="true"] { opacity: .8; }
+.mx-panel {
+  min-width: 0;
+  padding: clamp(12px, 2.2cqi, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg-raised);
+  box-shadow: var(--admin-elevation, var(--elevation));
+}
+.mx-admin h2, .mx-admin h3 { margin: 0; line-height: 1.2; }
+.mx-admin h2 { font-size: 1.125rem; letter-spacing: -.015em; }
+.mx-admin h3 { font-size: 1rem; }
+.mx-note { margin: 5px 0 0; color: var(--text-muted); font-size: .8125rem; }
+
+.mx-figure { margin: 23px 0 0; }
+.mx-plot { --mx-axis-height: 2.65rem; --mx-axis-width: clamp(3rem, 9cqi, 4.5rem); position: relative; }
+.mx-gridlines {
+  position: absolute;
+  inset: 0 0 var(--mx-axis-height) var(--mx-axis-width);
+  pointer-events: none;
+}
+.mx-gridline { position: absolute; inset-inline: 0; border-block-start: 1px solid var(--border); }
+.mx-gridline:last-child { border-color: var(--border-strong); }
+.mx-gridline span {
+  position: absolute;
+  inset-inline-end: calc(100% + 7px);
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: .75rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mx-bars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  height: clamp(10rem, 29cqi, 20rem);
+  margin-inline-start: var(--mx-axis-width);
+}
+.mx-bar-button {
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--mx-axis-height);
+  justify-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  cursor: pointer;
+}
+.mx-bar-track {
+  position: relative;
+  display: flex;
+  width: min(24px, 70%);
+  align-items: end;
+  justify-content: center;
+}
+.mx-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--mx-series); }
+.mx-bar-zero { min-height: 2px; }
+.mx-bar-missing { color: var(--text-muted); font-weight: 650; }
+.mx-bar-month {
+  align-self: start;
+  margin-block-start: 5px;
+  padding: 2px;
+  border-block-end: 2px solid transparent;
+  font-size: .75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mx-bar-month span { display: block; }
+.mx-bar-button[aria-pressed="true"] .mx-bar-month {
+  border-color: var(--mx-series);
+  color: var(--text);
+  font-weight: 700;
+}
+.mx-bar-button:is(:focus-visible, :hover) .mx-bar { outline: 1px solid var(--mx-series); outline-offset: 2px; }
+.mx-plot-caption { margin-block-start: 6px; }
+
+.mx-month-detail {
+  margin-block: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--bg-rest);
+  overflow-wrap: anywhere;
+}
+.mx-month-name { display: block; color: var(--text-body); font-size: .8125rem; }
+.mx-month-detail strong { font-size: 1.1875rem; }
+.mx-month-detail .mx-note { margin-block-start: 0; }
+.mx-table-details { border-block-start: 1px solid var(--border); }
+.mx-table-details summary { min-height: 44px; padding-block: 11px; font-weight: 600; cursor: pointer; }
+.mx-table-details summary:hover { text-decoration: underline; }
+.mx-table-details table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .8125rem; }
+.mx-table-details caption { padding-block: 4px 8px; color: var(--text-muted); text-align: start; }
+.mx-table-details :is(th, td) {
+  padding: 7px 4px;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.mx-table-details thead th { color: var(--text-body); }
+.mx-table-details thead th:nth-child(2) { width: 32%; }
+.mx-table-details :is(th, td):not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
+.mx-table-details small { display: block; color: var(--text-muted); font-size: .75rem; }
+
+.mx-period-metrics { display: grid; gap: 10px; min-width: 0; }
+.mx-period-metrics > h2, .mx-month-name { text-transform: capitalize; }
+.mx-period-metrics .mx-panel { padding: 12px 14px; }
+.mx-figure-value { margin: 4px 0; font-size: 1.5rem; font-weight: 650; letter-spacing: -.02em; }
+.mx-figure-value span { color: var(--text-body); font-size: .875rem; font-weight: 400; letter-spacing: normal; }
+.mx-breakdown { display: grid; gap: 3px; margin: 6px 0; font-size: .875rem; }
+.mx-breakdown div { display: flex; justify-content: space-between; gap: 10px; }
+.mx-breakdown dt { color: var(--text-body); }
+.mx-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.mx-timezone { margin: 0; }
+
+@container metrics (min-width: 53rem) {
+  .mx-layout { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+  .mx-bar-month span { display: inline; }
+}
+
+@media (forced-colors: active), print {
+  .mx-bar {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: repeating-linear-gradient(135deg, CanvasText 0 1px, Canvas 1px 4px);
+    print-color-adjust: exact;
+  }
+  .mx-bar-button[aria-pressed="true"] .mx-bar-month { border-color: CanvasText; }
+}

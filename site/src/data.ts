@@ -33,6 +33,7 @@ export type ClaimEvent = CaseEvent | SipTranscript;
 export type NewClaimEvent = Omit<CaseEvent, 'id' | 'at'>;
 
 export type CaseItem = {
+  lastContact?: {at:string; channel:'whatsapp'|'sip'; note:string};
   caseId: string;
   accountId: string;
   address: string;

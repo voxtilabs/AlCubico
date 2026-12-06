@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { AlcubicoBrand } from './AlcubicoBrand';
-export type Session = { role: 'admin' | 'client'; accountId: string | null };
+export type Session = { role: 'admin' | 'client'; accountId: string | null; manageUsers?: boolean };
 export type SessionActions = {
   onSignOut: () => Promise<void>;
   signOutPending: boolean;

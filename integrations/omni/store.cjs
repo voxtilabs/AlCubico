@@ -136,6 +136,10 @@ function crearStore({ query } = {}) {
   }
 
   return {
+    async isLinked({sourceAccount,sourceChat}) {
+      if(![sourceAccount,sourceChat].every(validId))return false;
+      return run({sourceAccount,sourceChat},`WITH ${INPUT} SELECT to_jsonb(EXISTS(SELECT 1 FROM input i JOIN public.omni_wa_bindings b ON b.zernio_account=i.data->>'sourceAccount' AND b.zernio_chat=i.data->>'sourceChat' WHERE b.active));`);
+    },
     inbound: (event) => save(event, 'customer', INBOUND),
     customerFacts: (event) => run({sourceAccount:event.sourceAccount,sourceChat:event.sourceChat,sourceMessage:event.sourceMessage}, CUSTOMER_FACTS),
     outbound: (event) => save(event, 'agent', OUTBOUND),

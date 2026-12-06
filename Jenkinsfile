@@ -1,6 +1,6 @@
 // AlCubico — React/Vite frontend + TypeScript backend; repo tecnico WaterX.
 // main y feat/* con sondeo SCM H/5.
-// Setup -> Typecheck -> unit tests -> Vite build + smoke -> Archive. Publish en main.
+// Setup -> Typecheck -> unit tests -> Vite build + smoke -> Archive. Staging solo por petición manual en main.
 // La rama de diseño archiva su vista previa de frontend entre Typecheck y unit tests.
 // Staging: copia el artefacto a /var/www/vox4u-public/waterx (nginx).
 // DNS de al3.voxtilabs.cl aun debe apuntar a la VPS.
@@ -11,6 +11,10 @@ pipeline {
   options {
     timestamps()
     disableConcurrentBuilds()
+  }
+
+  parameters {
+    booleanParam(name: 'PUBLICAR_STAGING', defaultValue: false, description: 'Publicar el artefacto de main en staging técnico')
   }
 
   triggers {
@@ -86,7 +90,7 @@ pipeline {
     }
 
     stage('Publish Staging') {
-      when { branch 'main' }
+      when { allOf { branch 'main'; expression { params.PUBLICAR_STAGING == true } } }
       steps {
         echo 'Publicando en staging (solo main) y verificando por HTTP'
         sh '''
@@ -96,7 +100,7 @@ pipeline {
           # marcador de version desplegada
           printf 'sha=%s\\nbuild=%s\\nfecha=%s\\n' "$GIT_COMMIT" "$BUILD_NUMBER" "$(date -u +%FT%TZ)" > "$STAGING_DIR/VERSION"
           echo "--- VERSION ---"; cat "$STAGING_DIR/VERSION"
-          echo "--- curl staging HTTPS /waterx/ con DNS fijado a la VPS ---
+          echo "--- curl staging HTTPS /waterx/ con DNS fijado a la VPS ---"
           # La VPS valida el vhost al3 y su certificado aunque los resolvers externos aún convergen.
           curl -fsS -o /dev/null -w 'HTTP %{http_code}\\n' --resolve al3.voxtilabs.cl:443:127.0.0.1 https://al3.voxtilabs.cl/waterx/
         '''
@@ -106,7 +110,7 @@ pipeline {
 
   post {
     success {
-      echo 'AlCubico: pruebas OK, artefacto archivado. En main, publicado en staging técnico.'
+      echo 'AlCubico: pruebas OK, artefacto archivado.'
     }
     failure {
       echo 'AlCubico: fallo en validacion, empaquetado, smoke o publicacion.'

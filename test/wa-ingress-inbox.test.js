@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {DatabaseSync}=require('node:sqlite'),{mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
+const {inboxHandler}=require('../whatsapp-inbox.mts');
+test('admin sees incoming and outgoing in unlinked thread; customer cannot list or read',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wa-inbox-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const file=join(dir,'db');const db=new DatabaseSync(file);db.exec(`CREATE TABLE inbox(event TEXT,chat TEXT,direction TEXT,at TEXT,body TEXT,reply TEXT); INSERT INTO inbox VALUES ('a','private','incoming','2026-12-06T08:00:00Z','hola','accepted'),('b','private','outgoing','2026-12-06T08:01:00Z','recibido','off');`);db.close();
+ const call=(path,role)=>{const res={};inboxHandler(file,(r,status,data)=>Object.assign(r,{status,data}))({method:'GET'},res,path,role);return res;};const url='/api/admin/whatsapp-inbox';assert.equal(call(url,'client').status,403);const list=call(url,'admin');assert.equal(list.status,200);const [thread]=list.data.threads;assert.equal(thread.count,2);assert.match(thread.id,/^[a-f0-9]{64}$/);assert.equal(thread.preview,'recibido');assert.equal(call(url+'/'+thread.id,'client').status,403);assert.deepEqual(call(url+'/'+thread.id,'admin').data.messages.map(m=>m.text),['hola','recibido']);
+});
+
+test('el listado resuelve el alias del webhook y mantiene visible un chat sin vínculo',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wa-alias-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const file=join(dir,'db');const db=new DatabaseSync(file);db.exec(`CREATE TABLE inbox(event,chat,direction,at,body,reply);CREATE TABLE chat_alias(account,webhook_chat,rest_chat);INSERT INTO chat_alias VALUES ('a','hook-chat','rest-chat');INSERT INTO inbox VALUES ('1','hook-chat','incoming','2026-12-06T10:00:00Z','uno','off'),('2','unknown','incoming','2026-12-06T09:00:00Z','dos','off');`);db.close();let res={};await inboxHandler(file,(r,status,data)=>Object.assign(r,{status,data}),{account:'a',lookup:async(ids,account)=>{assert.deepEqual(ids,['rest-chat','unknown']);assert.equal(account,'a');return [{chat:'rest-chat',accountId:'WX-000002',caseId:'C-202612-000001'}];}})({method:'GET'},res,'/api/admin/whatsapp-inbox','admin');assert.equal(res.data.threads[0].link.accountId,'WX-000002');assert.equal(res.data.threads[1].link,null);assert.ok(!JSON.stringify(res.data).includes('rest-chat'));
+});

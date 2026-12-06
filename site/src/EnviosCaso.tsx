@@ -25,10 +25,11 @@ function ChannelIcon({ channel }: { channel: Channel }) {
   </span>;
 }
 
-export function EnviosCaso({caseId}:{caseId:string}) {
+export function EnviosCaso({caseId,active=true}:{caseId:string;active?:boolean}) {
   const [state,setState]=useState(initial);
   useEffect(()=>{
-    const controller=new AbortController(); let pending=false; setState(initial);
+    if(!active)return;
+    const controller=new AbortController(); let pending=false;
     const refresh=async()=>{
       if(pending)return;pending=true;
       try {await Promise.all(sources.map(async ([channel,endpoint])=>{
@@ -41,7 +42,7 @@ export function EnviosCaso({caseId}:{caseId:string}) {
       }));}finally{pending=false;}
     };
     void refresh(); const timer=window.setInterval(refresh,15000);return ()=>{controller.abort();window.clearInterval(timer);};
-  },[caseId]);
+  },[caseId,active]);
   const rows=Object.values(state).flatMap(s=>s.rows).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt));
 
   const phases = Object.values(state).map(source => source.phase);

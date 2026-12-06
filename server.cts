@@ -89,6 +89,7 @@ type Reading = { readingId: string; takenAt: string; value: number; unit: string
 type CaseEvent = ReturnType<typeof rowEvent>;
 type ClientCase = { caseId: string; subject: string; status: string; billingBlocked: boolean; events: CaseEvent[] };
 type AdminCase = ClientCase & {
+  lastContact?: {at:string; channel:'whatsapp'|'sip'; note:string};
   accountId: string;
   address: string;
   reading: { previous: number; current: number | null };
@@ -146,13 +147,17 @@ function fetchClientCase(accountId: string, done: Callback<ClientCase | null>) {
 
 /** GET /api/cases — todos los casos y eventos (portal admin, con internal). */
 function fetchCases(done: Callback<AdminCase[]>) {
-  const sqlCases = `SELECT case_id, c.account_id, c.subject, c.status, c.billing_blocked, a.address
+  const sources: string[] = [];
+  if (process.env.ALCUBICO_OMNI_ENABLED==='1') sources.push(`(SELECT occurred_at AS at, 'whatsapp' AS channel,left(body,200) AS note FROM public.omni_wa_messages WHERE (case_id,account_id)=(c.case_id,c.account_id) ORDER BY occurred_at DESC,source_message DESC LIMIT 1)`);
+  if (process.env.ALCUBICO_SIP_ENABLED==='1') sources.push(`(SELECT occurred_at AS at, 'sip' AS channel,'Llamada con transcripción' AS note FROM public.sip_case_calls WHERE (case_id,account_id)=(c.case_id,c.account_id) ORDER BY occurred_at DESC,source_call DESC LIMIT 1)`);
+  const preview=sources.length?`(SELECT row_to_json(last_event)::text FROM (${sources.join(' UNION ALL ')}) last_event ORDER BY at DESC,channel LIMIT 1)`:'NULL';
+  const sqlCases = `SELECT case_id, c.account_id, c.subject, c.status, c.billing_blocked, a.address, ${preview}
     FROM cases c JOIN accounts a ON a.account_id = c.account_id
     ORDER BY (c.status = 'resolved'), c.opened_at DESC`;
   query(sqlCases, (err, out) => {
     if (err) return done(err, undefined);
     const casos = parseRows(out).map<AdminCase>((f) => ({
-      caseId: f[0], accountId: f[1], subject: f[2], status: f[3], billingBlocked: f[4] === 't', address: f[5], events: [],
+      caseId: f[0], accountId: f[1], subject: f[2], status: f[3], billingBlocked: f[4] === 't', address: f[5], events: [], lastContact: f[6] ? JSON.parse(f[6]) : undefined,
       reading: { previous: 0, current: null },
     }));
     let pending = casos.length;
@@ -329,6 +334,8 @@ const office = (require('./client-office.mts').makeOffice as typeof import('./cl
 });
 const gestion = (require('./admin-gestion.mts').makeGestion as typeof import('./admin-gestion.mts').makeGestion)(
   (sql: string) => new Promise<string>((resolve,reject)=>query(sql,(err,out)=>err?reject(err):resolve(out))),sendJson);
+const usersAdmin=(require('./admin-usuarios.mts').makeAdminUsuarios as typeof import('./admin-usuarios.mts').makeAdminUsuarios)({env:process.env,send:sendJson,read:r=>new Promise((resolve,reject)=>readBody(r,(err,b)=>err?reject(err):resolve(b))),accountExists:id=>new Promise((resolve,reject)=>query(`SELECT EXISTS(SELECT 1 FROM public.accounts WHERE account_id=${sqlQuote(id)})`,(err,out)=>err?reject(err):resolve(out.trim()==='t')))});
+const metrics=(require('./admin-metricas.mts').makeMetricas as typeof import('./admin-metricas.mts').makeMetricas)((sql:string)=>new Promise<string>((resolve,reject)=>query(sql,(err,out)=>err?reject(err):resolve(out))),sendJson);
 const server = http.createServer(async (req, res) => {
   let pathname;
   try {
@@ -361,12 +368,28 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, err.statusCode || 503, { error: err.statusCode ? err.message : 'Servicio de acceso no disponible' });
   }
   if (!principal) return;
+  if(pathname==='/api/admin/usuarios'||pathname.startsWith('/api/admin/usuarios/'))return usersAdmin(req,res,pathname,principal);
+  if(pathname==='/api/admin/metricas')return metrics(req,res,principal.role);
+
   if (pathname === '/api/client-office' || pathname.startsWith('/api/client-office/')) return office(req,res,pathname,principal);
   if (/^\/api\/cases\/C-[0-9]{6}-[0-9]{6}\/email-deliveries$/.test(pathname)) {
     await emailTracking(req,res,pathname,principal); return;
   }
   const gestionPath=/^\/api\/admin\/gestion\/(lecturas|cobranza)$/.exec(pathname);
   if(gestionPath) return gestion(req,res,gestionPath[1],principal.role);
+  if (pathname==='/api/admin/whatsapp-inbox' || pathname.startsWith('/api/admin/whatsapp-inbox/')) {
+    if(pathname.includes('/replies')){
+      const {manualReply}: typeof import('./manual-reply.mts')=require('./manual-reply.mts');
+      return manualReply(process.env.ALCUBICO_ZERNIO_INBOX_DB,(r)=>new Promise((resolve,reject)=>readBody(r,(err,b)=>err?reject(err):resolve(b))),sendJson)(req,res,pathname,principal.role).then(handled=>{if(!handled)sendJson(res,404,{error:'not_found'});});
+    }
+    const { inboxHandler }:typeof import('./whatsapp-inbox.mts')=require('./whatsapp-inbox.mts');
+    const account=process.env.OMNI_ZERNIO_ACCOUNT;
+    return inboxHandler(process.env.ALCUBICO_ZERNIO_INBOX_DB,sendJson,account ? {account,lookup:async(ids,line)=>{
+      const values=Buffer.from(JSON.stringify(ids),'utf8').toString('base64');
+      const sql=`SELECT coalesce(json_agg(json_build_object('chat',b.zernio_chat,'caseId',c.case_id,'accountId',c.account_id)),'[]') FROM public.omni_wa_bindings b JOIN public.cases c USING (account_id,case_id) WHERE b.active AND b.zernio_account=${sqlQuote(line)} AND b.zernio_chat IN (SELECT jsonb_array_elements_text(convert_from(decode('${values}','base64'),'UTF8')::jsonb))`;
+      return JSON.parse(await new Promise<string>((resolve,reject)=>queryStdin(sql,(err,out)=>err?reject(err):resolve(out))));
+    }} : undefined)(req,res,pathname,principal.role);
+  }
   const forbidden = () => sendJson(res, 403, { error: 'Acceso no permitido' });
   if (/^\/api\/cases\/C-[0-9]{6}-[0-9]{6}\/template-deliveries$/.test(pathname) && req.method === 'GET') {
     if (principal.role !== 'admin') return forbidden();
