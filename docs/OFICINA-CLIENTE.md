@@ -4,6 +4,12 @@ El cliente autenticado consulta `/api/client-office`. La cuenta se toma de su se
 
 PDF y fotografías no se sirven desde `dist/`. Las rutas `/api/client-office/bills/:uuid/pdf` y `/api/client-office/photos/:uuid` verifican la cuenta en la misma consulta que obtiene el archivo, no se cachean y devuelven 404 para un objeto de otra cuenta. Se admiten PDF, JPEG y PNG de hasta 5 MiB por archivo. En la base, `client_bills` contiene el período, total facturado, importe del servicio del período, estado de pago y PDF original. `client_meter_photos` contiene la imagen y su fecha; si está asociada a una lectura, una clave foránea compuesta exige coincidencia de cuenta. Un estado de pago ausente es `unknown`, no `unpaid`; un PDF enviado por WhatsApp no acredita un pago. No hay una pasarela de pagos ni sincronización con la oficina virtual de una sanitaria.
 
+## Cuando la cámara no responde
+
+El medidor piloto (`WX-000001`) muestra en «Fotos del medidor» las capturas validadas del servicio de telemetría. Si ese servicio no responde, la oficina muestra en su lugar las fotos guardadas en `client_meter_photos` para la cuenta, precedidas por un aviso que lo dice. La consulta a la cámara se repite cada 45 segundos: cuando el servicio se recupera, vuelven solas sus fotos. Los demás suministros siempre muestran su archivo de `client_meter_photos`.
+
+El archivo del piloto se cargó el 2026-12-07 con las seis últimas capturas validadas que la oficina entregó el 2026-12-06 entre las 11:58 y las 12:01, tal como las entregó, sin lectura asociada y con la hora al minuto (la precisión con que la oficina las presentó). `tools/cargar_fotos_medidor.py` genera el SQL a partir de los archivos y su hora; aplicarlo es decisión humana.
+
 ## Muestra local
 
 `fixtures/oficina/2026-11.pdf` es la factura impaga de ejemplo. La carpeta contiene también cinco documentos pagados y los datos exactos en `cuenta.json`. Son archivos sintéticos de AlCubico, no documentos emitidos por Aguas Andinas ni documentos válidos para pago o uso tributario. El gráfico debe usar `serviceAmountClp`, no las facturas acumuladas ni el total con deuda arrastrada. El PDF expresa el estado en el momento de su generación.

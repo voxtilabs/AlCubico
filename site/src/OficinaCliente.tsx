@@ -252,12 +252,15 @@ function OfficeContent({ data }: { data: OfficeData }) {
 
       <section className="oc-panel oc-record" aria-label="Fotos del medidor">
         <h2><Camera size={21} aria-hidden="true" />Fotos del medidor</h2>
-        {linked ? <AwsMeterPhotos data={telemetry} failed={meter.failed} /> :
-          !photos.length ? <p className="oc-empty">No hay fotos registradas para este medidor.</p> : (
-          <ul className="oc-photos" role="list">
-            {newestFirst(photos, (item) => item.at).map((item) => <li key={item.id}><MeterPhoto photo={item} /></li>)}
-          </ul>
-        )}
+        {/* Si la cámara del medidor piloto no responde, se muestran las fotos guardadas en la cuenta. */}
+        {linked && (telemetry || !meter.failed || !photos.length) ? <AwsMeterPhotos data={telemetry} failed={meter.failed} /> : photos.length ? (
+          <>
+            {linked && <p className="oc-empty" role="status">No pudimos consultar la cámara del medidor. Te mostramos las últimas fotos guardadas.</p>}
+            <ul className="oc-photos" role="list">
+              {newestFirst(photos, (item) => item.at).map((item) => <li key={item.id}><MeterPhoto photo={item} /></li>)}
+            </ul>
+          </>
+        ) : <p className="oc-empty">No hay fotos registradas para este medidor.</p>}
         {telemetry && (
           <dl className="oc-photo-summary" aria-label="Resumen del medidor">
             <div><dt>Capturas válidas</dt><dd>{number.format(telemetry.capturasValidas)}</dd></div>
